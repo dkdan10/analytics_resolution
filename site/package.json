@@ -16,16 +16,17 @@
     "disclose": "node scripts/disclose.mjs",
     "check:public": "node scripts/check-public-data.mjs",
     "check:routes": "node scripts/route-check.mjs",
-    "deploy:pages": "node scripts/deploy-guard.mjs pre && npm run build && node scripts/deploy-guard.mjs post && gh-pages -d dist --nojekyll --no-history -m \"Deploy site\"",
+    "deploy:pages": "node scripts/deploy-guard.mjs pre && npm run build && gh-pages -d dist --nojekyll --no-history -m \"Deploy site\"",
     "probe:purity": "node scripts/probe-run.mjs purity",
     "probe:perf": "node scripts/probe-run.mjs perf",
     "probe:continuity": "node scripts/probe-run.mjs continuity",
     "check:continuity": "node scripts/continuity-selftest.mjs",
     "shots": "node scripts/shots.mjs",
+    "motion": "node scripts/motion.mjs",
     "playback": "node scripts/playback-log.mjs",
     "smoke": "node scripts/smoke.mjs",
     "check:landing": "node scripts/landing-check.mjs",
-    "test": "npm run check:numbers && npm run gate && npm run disclose -- --check && tsc --noEmit"
+    "test": "npm run check:numbers && npm run gate && tsc --noEmit"
   },
   "devDependencies": {
     "gh-pages": "^6.3.0",

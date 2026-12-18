@@ -1028,27 +1028,6 @@ def m_corroboration_scope(d):
     _save(d, "window.json", w)
 
 
-def m_readme_figure(d):
-    """A figure in README.md drifting from its own artifact.
-
-    The README is the file the public repository opens on, so every figure it
-    states is a claim held to the artifact that owns it; this is what one of
-    them going stale looks like.
-    """
-    p = d / "README.md"
-    p.write_text(p.read_text().replace("out of all 632 games", "out of all 640 games"))
-
-
-def m_readme_attempts(d):
-    """The README's headline attempt count drifting from the season table.
-
-    The lede states the corpus size; the claim aggregates it from seasons.json
-    at check time, so a hand-edited total goes red here.
-    """
-    p = d / "README.md"
-    p.write_text(p.read_text().replace("5,933,691 regular-season", "5,933,690 regular-season"))
-
-
 def _reword_readme(d, pattern, repl):
     """Rewrite one passage of the README copy, wherever its lines happen to wrap.
 
@@ -1062,24 +1041,49 @@ def _reword_readme(d, pattern, repl):
     p.write_text(text)
 
 
+def m_readme_figure(d):
+    """A figure in README.md drifting from its own artifact.
+
+    The README is the file the public repository opens on, so every figure it
+    states is a claim held to the artifact that owns it; this is what one of
+    them going stale looks like. RELATIVE: whatever game count the passage
+    states, eight more.
+    """
+    _reword_readme(d, r"(all\s+)(\d+)(\s+games)",
+                   lambda m: f"{m.group(1)}{int(m.group(2)) + 8}{m.group(3)}")
+
+
+def m_readme_attempts(d):
+    """The README's headline attempt count drifting from the season table.
+
+    The lede states the corpus size; the claim aggregates it from seasons.json
+    at check time, so a hand-edited total goes red here. RELATIVE: one fewer
+    than whatever the lede states.
+    """
+    def less_one(m):
+        return f"{int(m.group(1).replace(',', '')) - 1:,}{m.group(2)}"
+
+    _reword_readme(d, r"(\d{1,3}(?:,\d{3}){2,})(\s+regular-season)", less_one)
+
+
 def m_readme_drift_share(d):
     """A README percentage one point away from the season table.
 
-    RELATIVE: whatever 1996-97's mid-range share the sentence states, one point
+    RELATIVE: whatever 1996-97's mid-range share the README states, one point
     less. A re-measured season moves the README and this case with it, rather
     than leaving a hard-coded string that no longer matches anything.
     """
-    _reword_readme(d, r"(falls from\s+)(\d+\.\d)(%\s+of attempts in 1996-97)",
-                   lambda m: f"{m.group(1)}{float(m.group(2)) - 1:.1f}{m.group(3)}")
+    _reword_readme(d, r"(\d+\.\d)(%\s+of attempts)",
+                   lambda m: f"{float(m.group(1)) - 1:.1f}{m.group(2)}")
 
 
-def m_readme_reworded(d):
-    """A gated figure reworded out of the README rather than corrected.
+def m_readme_dropped(d):
+    """A gated figure dropped from the README rather than corrected.
 
-    The number is gone, so nothing is wrong with it; the claim fails because
-    the sentence it is held to no longer exists.
+    The words around a figure may change freely; the figure itself may not
+    disappear, or the README stops saying what the artifact says.
     """
-    _reword_readme(d, r"a median\s+\d+\.\d+\s+ft apart", "a median few feet apart")
+    _reword_readme(d, r"\d+\.\d+\s+ft\b", "few feet")
 
 
 def m_palette_collide(d):
@@ -1632,9 +1636,9 @@ CASES = [
          "every gated README claim is what the artifact says",
          m_readme_drift_share, "a README percentage a point away from the season table",
          scope="repo"),
-    Case("readme-reworded", ["readme"],
+    Case("readme-dropped", ["readme"],
          "every gated README claim is what the artifact says",
-         m_readme_reworded, "a gated figure reworded away instead of corrected",
+         m_readme_dropped, "a gated figure dropped from the README instead of corrected",
          scope="repo"),
 
     # --- the palette: the claim, and the values it is about -------------------

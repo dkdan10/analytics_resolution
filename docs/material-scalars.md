@@ -2,11 +2,9 @@
 
 *Generated from `site/src/scalars.ts` by `npm run disclose`. Do not edit: edit the register.*
 
-Grain is a measurement, not a mood. Every material property of a mark in FADEAWAY — its radius, stroke width, opacity, colour, bead count, pooling, falloff or tone — derives from a measured property of the record. Where one genuinely cannot be measured, it is named here, in one place, with what it controls.
+Grain is a measurement, not a mood: what varies in a mark from era to era comes from a measured property of that era's record. The constants that turn a measurement into a mark — its radius, stroke width, opacity, colour, bead count, pooling, falloff or tone — are listed here as `site/src/scalars.ts` declares them, each with what it controls. The page lists what the register declares; nothing checks that it is every constant a renderer uses.
 
 **152 scalars**, 111 of them material: 2 measured, 3 geometry, 147 authored.
-
-A renderer in the mark layers — `field.ts`, `bloom.ts`, `marks.ts`, `modes/hand.ts`, `modes/measure.ts`, `prefix.ts`, `inscription.ts`, `modes/ledger.ts`, `modes/census.ts`, `palette.ts`, `modes/stack.ts`, `modes/operations.ts`, `modes/fieldlayer.ts`, `modes/shared.ts`, `game.ts`, `wash.ts`, `modes/plate.ts`, `modes/field.ts`, `render.ts`, `modes/index.ts`, `plate.ts`, `textatlas.ts`, `main.ts`, `overview.ts` — may not write a material number inline; `npm run check:numbers` fails the build if one appears.
 
 ## measured
 
@@ -30,9 +28,9 @@ A renderer in the mark layers — `field.ts`, `bloom.ts`, `marks.ts`, `modes/han
 
 ## authored
 
-*nobody measured it. It is a decision, and the register is the only place in the piece one may be written down.*
+*nobody measured it. It is a decision, written down here with what it controls.*
 
-- **TONE_K** — **35000**  
+- **TONE_K** — **90000**  
   the tone curve's slope: how fast a coordinate's share of its season saturates toward full brightness. Lower and the record's long tail sinks into the ground while a handful of dense cells carry the image; higher and the whole plate flattens to a uniform glow.
 - **TONE_CEILING** — **0.92**  
   the brightest any cell may reach, held below 1 so nothing clips before the per-frame dim is applied — clipping first would darken exactly the dense rim the piece's argument lives on.
@@ -236,7 +234,7 @@ A renderer in the mark layers — `field.ts`, `bloom.ts`, `marks.ts`, `modes/han
   how long ALL SIX taxonomies are struck at once at a season's opening before five withdraw. It is the 31-to-75 growth made a single perceivable event that recurs thirty times, and it is the only pacing scalar this hand adds.
 - **SIXFOLD_ALPHA** — **0.3**  
   how strongly the other five are struck during that moment. Low enough that the floor reads as covered rather than as legible - the point is the DENSITY of six overlapping vocabularies, not any one of them.
-- **CENSUS_FIELD_DIM** — **0.5**  
+- **CENSUS_FIELD_DIM** — **0.8**  
   how far the season's marks are held back beneath the filing. The census is about the marks, so they have to be there; the words are cut into the plate underneath and the marks settle over them.
 - **CENSUS_TICK_TENTHS** — **9**  
   the arm length of the incised cross struck at EVERY category's place, named or not. The tick count is the taxonomy's whole size, so five constellations never change their count across thirty seasons while the sixth breeds - the growth seen rather than read.
@@ -252,11 +250,11 @@ A renderer in the mark layers — `field.ts`, `bloom.ts`, `marks.ts`, `modes/han
   the pixel offset placing MACHINE SAW's games-parsed scope below its two-line voice. The former 44px offset ran the scope through POSITION PER SHOT at the 1280x720 room profile; this leaves both statements uncontested.
 - **CENSUS_SHARE_SCALE** — **0.32** *(not material)*  
   the share numeral riding under each word, as a fraction of the word. Subordinate on purpose: the word's own SIZE already carries the share, and the numeral only says exactly how much.
-- **CENSUS_HEAD_ALPHA** — **0.75** *(not material)*  
+- **CENSUS_HEAD_ALPHA** — **0.9** *(not material)*  
   the tally's own heading line - the season and the count classified so far.
 - **CENSUS_ROW_ALPHA** — **0.72** *(not material)*  
   a tally row's ink - the receipt column in the gallery, and every row of the full apparatus behind the rail. Above the headings it sits under, because the rows are the content and the heading only says what kind.
-- **CENSUS_SUB_ALPHA** — **0.45** *(not material)*  
+- **CENSUS_SUB_ALPHA** — **0.7** *(not material)*  
   the line beneath it, naming how many categories in how many taxonomies. Subordinate, because it describes the machine rather than counting shots.
 - **SLUG_VOICE_TENTHS** — **9** *(not material)*  
   the four sentences the piece is ABOUT - the prelude's, the one that names what a caliper measures, the one that says the league will not name the instant, and the one that says the record keeps only endpoints. At most one is ever on the plate, and it is the loudest thing on it.
@@ -266,11 +264,11 @@ A renderer in the mark layers — `field.ts`, `bloom.ts`, `marks.ts`, `modes/han
   an annotation subordinate to a mark beside it - the category name under a struck numeral, and the counter-reading's margin line. Unchanged from the one size the piece used everywhere, so these stay put while the sentences around them grow.
 - **SLUG_MIN_PX** — **9** *(not material)*  
   a floor in CSS pixels, the one place slug type is NOT in court units: below it the mono face stops resolving at all and the statement is simply lost. It binds on a small window, and it also decides which of THE CENSUS's share figures are struck, on the laptop as well: a figure is left out of a filing when its word, once the filing has arrived, would set it under this floor.
-- **SLUG_VOICE_ALPHA** — **0.78** *(not material)*  
+- **SLUG_VOICE_ALPHA** — **0.92** *(not material)*  
   how far the loudest rank is lifted out of the ground it sits on.
-- **SLUG_STATEMENT_ALPHA** — **0.62** *(not material)*  
+- **SLUG_STATEMENT_ALPHA** — **0.8** *(not material)*  
   the ordinary rank's ink. Every slug in the piece used to be multiplied by the aside value below, whatever its caller asked for.
-- **SLUG_ASIDE_ALPHA** — **0.5** *(not material)*  
+- **SLUG_ASIDE_ALPHA** — **0.68** *(not material)*  
   the subordinate rank's ink, and the value every slug used to take.
 - **STRIKE_FACE_ALPHA** — **0.62**  
   the dull face of a struck numeral, under the shadowed wall above it. Raising it turns a cut in the floor into a label laid on top of it.

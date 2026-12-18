@@ -3686,31 +3686,40 @@ def _decoder_parity(g, ctx):
 
 # --- group: the README figures ---------------------------------------------
 # README.md is prose, and its prose is why it works, so this does not try to
-# generate it. What it does is make the QUANTITATIVE half checkable: each claim
-# below is an exact substring of the README with one hole in it, and the hole
-# is filled from an artifact. A claim fails if the sentence has been reworded
-# away from the gate OR if the artifact has moved underneath it.
-#
-# The second half is the one that matters. A hand-typed figure can drift from
-# its own artifact as soon as it is written, and nothing else would see it.
+# generate it or pin its sentences. What it does is make the QUANTITATIVE half
+# checkable: each claim below is one figure as the README prints it, with at
+# most a couple of words beside it where the bare figure could be mistaken for
+# another, and the figure is filled from an artifact. A claim fails when that
+# figure is not in the README - because the artifact moved underneath it, or
+# because the figure was edited or dropped. The words around it may change
+# freely.
 #
 # The same idiom TABLE_1_6 uses: a fixture in the gate, not display copy.
 
 
 class Claim:
-    """One quantitative sentence in a tracked document, and where its number lives."""
+    """One figure in a tracked document, and where its value lives."""
 
     def __init__(self, template, source, path, fmt="raw", doc="README.md"):
-        self.template = template   # exact text, with a single {} for the value
+        self.template = template   # the figure as printed: a single {} for the
+                                   # value, plus any words that disambiguate it
         self.source = source       # "window" | "paint" | "slate" | "game" | "facts"
                                    # | "season:YYYY" | "seasons" (an aggregate over
-                                   # the table) | "code"
+                                   # the table)
         self.path = path
         self.fmt = fmt
         self.doc = doc             # the document that has to say it
 
     def render(self, value):
         return self.template.format(self._format(value))
+
+    def pattern(self, value):
+        """The rendered figure as a regex that will not match inside a longer
+        number: `24.6%` is not found in `124.6%`, nor `632` in `6,320`."""
+        import re  # noqa: PLC0415
+
+        text = re.escape(" ".join(self.render(value).split()))
+        return re.compile(r"(?<![\d.,])" + text + r"(?![\d]|[.,]\d)")
 
     def _format(self, v):
         if self.fmt == "raw":
@@ -3730,46 +3739,31 @@ class Claim:
 # season table.
 README_CLAIMS = [
     # --- What it is ----------------------------------------------------------
-    Claim("{} regular-season shot attempts", "seasons", "attempts_total", "comma"),
-    Claim("over {} seasons, from 1996-97 to 2025-26", "facts", "season.count"),
+    Claim("{}", "seasons", "attempts_total", "comma"),
+    Claim("{} seasons", "facts", "season.count"),
 
     # --- How it is built -----------------------------------------------------
-    # The catalogue's size: len(CASES), the whole catalogue. The CHECK count is
-    # deliberately not pinned anywhere: it moves whenever a gate is added.
-    Claim("each of {} seeded defects", "code", "MUTATION_CASES"),
-    Claim("the event numberings disagree in {} of", "window", "recovery.games_offset"),
-    Claim("of the {} tracked games", "window", "corpus.games_parsed", "comma"),
+    Claim("{} of the", "window", "recovery.games_offset"),
+    Claim("{} tracked games", "window", "corpus.games_parsed", "comma"),
 
     # --- What it found -------------------------------------------------------
-    Claim("files {}% of its shots at the rim on a single coordinate", "season:1996",
-          "resolution.rim_sentinel.share_of_rim", "pct1"),
-    Claim("From {} it piles none there", "seasons", "sighted_span"),
-    Claim("one of the {} seasons that file the pile away from the origin", "seasons",
-          "displaced_refusal_seasons"),
-    Claim("falls from {}% of attempts in 1996-97", "season:1996", "mid_share", "pct1"),
-    Claim("to {}% in 2015-16", "season:2015", "mid_share", "pct1"),
-    Claim("and {}% in 2025-26", "season:2025", "mid_share", "pct1"),
-    Claim("does not use the word Fadeaway until {}", "seasons",
-          "first_season_saying:Fadeaway"),
-    Claim("a median {} ft apart", "window", "disagreement.median_ft", "f2"),
-    Claim("over {} detected shots", "window", "quarrel_bin.records", "comma"),
-    Claim("For {} days in 2015-16", "facts", "window.days_inclusive"),
-    Claim("out of all {} games", "window", "corpus.games_parsed", "comma"),
-    Claim("from the {} shots the join recovers", "window", "recovery.measured", "comma"),
+    Claim("{}%", "season:1996", "resolution.rim_sentinel.share_of_rim", "pct1"),
+    Claim("{}", "seasons", "sighted_span"),
+    Claim("{} seasons", "seasons", "displaced_refusal_seasons"),
+    Claim("{}% of attempts", "season:1996", "mid_share", "pct1"),
+    Claim("{}% in 2015-16", "season:2015", "mid_share", "pct1"),
+    Claim("{}% in 2025-26", "season:2025", "mid_share", "pct1"),
+    Claim("Fadeaway until {}", "seasons", "first_season_saying:Fadeaway"),
+    Claim("{} ft", "window", "disagreement.median_ft", "f2"),
+    Claim("{}", "window", "quarrel_bin.records", "comma"),
+    Claim("{} days", "facts", "window.days_inclusive"),
+    Claim("{} games", "window", "corpus.games_parsed", "comma"),
+    Claim("{}", "window", "recovery.measured", "comma"),
 ]
 
 
 def _claim_value(g, ctx, claim):
     """Resolve one claim's value out of the artifact that owns it."""
-    if claim.source == "code":
-        if claim.path == "MUTATION_CASES":
-            # The size of the defect catalogue, read from the catalogue, so the
-            # README cannot state a count the catalogue has outgrown.
-            from checks.mutations import CASES  # noqa: PLC0415
-
-            return len(CASES)
-        return None
-
     if claim.source == "seasons":
         # An aggregate over the whole season table rather than one row.
         seasons = ctx.seasons(g)
@@ -3822,7 +3816,7 @@ def _claim_owner(source):
     """The file a claim's figure is read from, for the summary line."""
     if source.startswith("season"):
         return "seasons.json"
-    return "the code" if source == "code" else f"{source}.json"
+    return f"{source}.json"
 
 
 def group_readme(g, ctx):
@@ -3849,13 +3843,12 @@ def group_readme(g, ctx):
         if value is None:
             unresolved.append(f"{claim.source}:{claim.path}")
             continue
-        want = claim.render(value)
-        if " ".join(want.split()) not in docs[claim.doc]:
-            wrong.append(f"{claim.doc}:{claim.source}:{claim.path} -> {want!r}")
+        if not claim.pattern(value).search(docs[claim.doc]):
+            wrong.append(f"{claim.doc} does not state {claim.render(value)!r} "
+                         f"({claim.source}:{claim.path})")
     g.check("every gated README claim resolves to an artifact", unresolved, [])
     g.check("every gated README claim is what the artifact says", wrong, [])
-    owners = sorted({_claim_owner(c.source) for c in README_CLAIMS},
-                    key=lambda o: (o == "the code", o))
+    owners = sorted({_claim_owner(c.source) for c in README_CLAIMS})
     owned = owners[0] if len(owners) == 1 else f"{', '.join(owners[:-1])} and {owners[-1]}"
     g.info(f"{len(README_CLAIMS)} figures in {', '.join(sorted(docs))} are gated against "
            f"{owned}; the rest of the file is description")

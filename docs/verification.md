@@ -3,12 +3,13 @@
 ## The rules the code enforces
 
 1. **Honesty.** Every displayed or quoted number comes from a script output and is regenerable.
-   The few typed by hand, the README's figures, are gated claims: each is checked against the
-   artifact it came from.
+   The few typed by hand, the README's figures, are gated claims: each figure is checked against
+   the artifact it came from, whatever the words around it say.
 2. **Acceptance.** The pipeline must reproduce a fixed acceptance table (`TABLE_1_6` in
    `pipeline/qa.py`) exactly. If the numbers differ, the pipeline is wrong.
 3. **Grain is a measurement, not a mood.** A material property of a mark that cannot be measured
-   is named, isolated and disclosed in [material-scalars.md](material-scalars.md).
+   is an authored constant; those declared in `site/src/scalars.ts` are listed in
+   [material-scalars.md](material-scalars.md).
 4. **Colour is measured, never chosen.** Hue exposes the NBA's own zone partition and never adds a
    classification of ours; `pipeline/palette.py` measures the seven hues the site draws.
 5. **Determinism.** A frame depends only on `(mode, t)` and the loaded data. Caches are rebuilt,
@@ -29,8 +30,8 @@ public clone runs `--no-raw`, prints `QA GREEN (REDUCED ...)` and names what it 
 
 Two jobs. First, regenerated aggregates must reproduce the acceptance table exactly. Second,
 every artifact the piece ships must be present and semantically whole: every binary is decoded,
-every headline figure is recomputed from an independent path, and every quantitative sentence in
-the README is held to the artifact it came from.
+every headline figure is recomputed from an independent path, and every figure the README
+states is held to the artifact it came from.
 
 Each defect in `pipeline/checks/mutations.py` is reintroduced on a copy of the artifacts and
 documents and must be caught by the named check that owns it; a catch by an unrelated check is a
@@ -40,9 +41,9 @@ The league's seven-region map of the floor exists in Python and in TypeScript, a
 to one committed fixture (`npm run gate`). The same command holds the address table: which entry
 each query string opens. Each binary format declares its byte layout once, and the Python writer
 and the TypeScript decoder are checked against it in both directions.
-`site/scripts/check-numbers.mjs` scans the mark-drawing source files for material numbers
-written inline instead of declared in the scalar register, and `npm run disclose` regenerates
-the disclosure, which the build checks.
+`site/scripts/check-numbers.mjs` fails the build on a printed string carrying a digit that is
+neither read from an artifact nor allowlisted with a reason, and `npm run disclose` regenerates
+the scalar disclosure from the register.
 
 ```bash
 python3 pipeline/qa.py                       # the full gate (raw dumps present)
@@ -53,7 +54,7 @@ python3 pipeline/checks/break_gates.py       # the same catalogue through real s
 python3 pipeline/checks/fixtures.py          # the window stage's offset, touch and shooter rules on synthetic inputs (run in CI)
 python3 pipeline/checks/check_heroes.py      # the four hero calipers in window.json, checked as geometry (run in CI)
 python3 pipeline/checks/capture_grid.py      # the lines the record files shots on, per season and axis: printed, not gated
-cd site && npm test && npm run build         # the source checks, then the gated seven-step build
+cd site && npm test && npm run build         # the source checks, then the gated build
 ```
 
 ## Running the pipeline from the raw archives
@@ -90,7 +91,7 @@ Chrome through Playwright against `npm run dev`; verdicts land in the gitignored
 
 ```bash
 cd site && npm run probe:purity           # the same instant reached five ways, compared by hash
-cd site && npm run probe:purity -- --t 23.9,24.0167,24.5,27.4,35.0167 --mode plate,field,ledger,measure,census  # the instants that reach the prelude's building ahead: run when that path changes
+cd site && npm run probe:purity -- --t 7.9,8.0167,8.5,11.4,16.0167 --mode plate,field,ledger,measure,census  # the instants that reach the prelude's building ahead: run when that path changes
 cd site && npm run probe:purity -- --against <name> --expect-unchanged plate,field,ledger,measure,census,hand,stack  # a change meant to move no pixel: fails on a hash that differs from the named run's
 cd site && npm run probe:perf -- --assert-presentation
 cd site && npm run probe:perf -- --mode plate --t <seconds> --frames <n> --warmup 0 --pace 13 --surface laptop --assert-built-ahead  # a paced walk across a season change: fails if a layer was baked whole or an order sorted on a frame of it
@@ -109,10 +110,9 @@ become one.
 
 ## Deploying, and what is public
 
-`cd site && npm run deploy:pages` publishes `dist/` to `gh-pages`, and refuses unless the checkout
-is a clean `master` that the remote also holds, a bare gate run is green, and the rebuilt `dist/`
-is file for file the build that `node scripts/deploy-guard.mjs seal` recorded. CI verifies and
-never publishes. The site serves exactly one list: the `public` column of
+`cd site && npm run deploy:pages` builds and publishes `dist/` to `gh-pages`, and refuses unless
+the checkout is a clean `master` that the remote also holds and a bare gate run is green. CI
+verifies and never publishes. The site serves exactly one list: the `public` column of
 `REQUIRED_ARTIFACTS` in `pipeline/qa.py`, written to `pipeline/deploy_allowlist.json`, copied by
 `sync-data.mjs` and graded on the real `dist/` by `check-public-data.mjs`. The repository carries
 all of `data/processed/`, served or not, so the pipeline stays reproducible; no raw data is

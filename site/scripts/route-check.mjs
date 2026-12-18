@@ -36,11 +36,10 @@
  * `stepFrom` walks as the rail walks only while the copies agree, so both are
  * read from those files' text here and compared.
  *
- * NEITHER route.ts NOR player.ts DRAWS. Both stay out of check-numbers.mjs's
- * MARK_LAYERS, which is right only while neither holds a canvas context, so
- * the text of each is read for the names a canvas is drawn through and must
- * hold none. A file that comes to need a context joins MARK_LAYERS before its
- * first literal, and leaves this list.
+ * NEITHER route.ts NOR player.ts DRAWS. Both are meant to stay free of any
+ * canvas context, so the text of each is read for the names a canvas is drawn
+ * through and must hold none. A file that comes to need a context leaves this
+ * list.
  *
  * THE CHECK IS SHOWN FAILING ON EVERY RUN. Each seeded defect below is written
  * into a copy of the source it names, route.ts unless it says otherwise; a
