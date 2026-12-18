@@ -164,9 +164,9 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
   the defender ring's strength against its caliper.
 - **HERO_PATH_ALPHA** — **0.16**  
   the ground the defender has already covered, faint enough that the closing reads as the subject.
-- **FLOOD_ALPHA_BASE** — **0.045**  
+- **FLOOD_ALPHA_BASE** — **0.1**  
   the strength of an accumulated caliper behind the flood's leading edge — low enough that the eye follows the writing rather than swimming in the tangle.
-- **FLOOD_ALPHA_FRESH** — **0.34**  
+- **FLOOD_ALPHA_FRESH** — **0.42**  
   the extra strength of the newest caliper at the flood's edge.
 - **CLOSE_ALPHA** — **0.25**  
   the calipers' strength over the closing beat, as the plate is emptied.

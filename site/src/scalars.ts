@@ -761,7 +761,7 @@ export const SCALARS = {
   },
   FLOOD_ALPHA_BASE: {
     class: "authored",
-    value: 0.045,
+    value: 0.1,
     material: true,
     controls:
       "the strength of an accumulated caliper behind the flood's leading edge — " +
@@ -769,7 +769,7 @@ export const SCALARS = {
   },
   FLOOD_ALPHA_FRESH: {
     class: "authored",
-    value: 0.34,
+    value: 0.42,
     material: true,
     controls: "the extra strength of the newest caliper at the flood's edge.",
   },

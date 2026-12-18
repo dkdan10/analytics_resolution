@@ -154,6 +154,7 @@ import { pinCoordOf } from "./fieldlayer";
 import {
   arrivedExact, arrivedThrough, cumulativeByDay, drawActCue, seasonClock,
 } from "./shared";
+import { bodyAt, drawBody, drawClipBodies, spell } from "./players";
 import type { Frame } from "./types";
 import {
   HAND_INVENTORY_FULL_CLOSE_LOCAL,
@@ -205,6 +206,10 @@ const DROP_STEP = 2048;
 /** The same, for strokes. Smaller, because the tail is also the wet edge — the
  *  gesture still being laid — and it is redrawn at a partial length. */
 const STROKE_STEP = 128;
+
+/** The night's bodies are drawn smaller than one possession's: several games
+ *  share the floor at once. */
+const NIGHT_BODY_SIZE = 0.7;
 
 export interface Regimes {
   v10: number;
@@ -642,7 +647,7 @@ function drawCompletedPaintStroke(
  * is small (`slate.json:vertices`), and nothing is cached or remembered.
  */
 function drawSlate(ctx: CanvasRenderingContext2D, view: View, sl: Slate,
-                   elapsedFrames: number, alpha: number, r: Regimes): void {
+                   elapsedFrames: number, alpha: number, r: Regimes, bodies: number): void {
   if (elapsedFrames <= 0 || alpha <= 0.002) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, alpha);
@@ -654,6 +659,17 @@ function drawSlate(ctx: CanvasRenderingContext2D, view: View, sl: Slate,
       drawCompletedPaintStroke(ctx, view, sl, i, r);
     } else {
       paintStroke(ctx, view, sl, i, head, r);
+    }
+  }
+  // Every body of the night's games stands at the head of its own path while
+  // that path is still being laid, bodies under, balls over.
+  for (const ballPass of [false, true]) {
+    for (let i = 0; i < sl.n; i++) {
+      if ((sl.kind[i] === 1) !== ballPass) continue;
+      const rel = elapsedFrames - sl.start[i]!;
+      if (rel <= 0 || strokeReach(sl, i, rel) >= sl.count[i]! - 1) continue;
+      const p = bodyAt(sl, i, rel);
+      drawBody(ctx, view, p.x, p.y, ballPass ? "ball" : "plain", bodies, NIGHT_BODY_SIZE);
     }
   }
   ctx.restore();
@@ -1129,6 +1145,8 @@ export function drawHandHand(f: Frame): void {
       // own annotations hold until the walk re-lays them.
       drawGameEventsWet(ctx, view, gf, gameFrame, gEnv,
         { from: pos.f0, to: clipUpto }, (u) => gameWetness(ageOf(u)));
+      drawClipBodies(ctx, view, gm, sp.start, sp.dur, pos, gf.hz,
+        st.phase * secondsFor(WINDOW_YEAR), gEnv);
     }
 
     const offsets = paint.day_offsets;
@@ -1192,7 +1210,16 @@ export function drawHandHand(f: Frame): void {
       const nightSeconds = Math.max(0, st.phase - beatNight.from)
         * secondsFor(WINDOW_YEAR);
       const nightGround = st.phase >= beatSeason.from ? HAND_NIGHT_GROUND_ALPHA : 1;
-      drawSlate(ctx, view, sl, nightSeconds * sf.span.hz, wet * nightGround, r);
+      drawSlate(ctx, view, sl, nightSeconds * sf.span.hz, wet * nightGround, r,
+        st.phase < beatSeason.from ? 0.85 : 0);
+      // What the night's bodies are, said while they are on the floor.
+      const said = Math.min(1, win.night / 0.08) * Math.min(1, (1 - win.night) / 0.08);
+      if (st.phase < beatSeason.from) {
+        drawSlug(ctx, view, [
+          `${sf.date} · ${spell(sf.span.games_present)} GAMES AT THE SAME MOMENT`,
+          "EVERY PLAYER AND EVERY BALL THE CAMERAS HELD",
+        ], { x: 0, y: 330 }, remains * said * 0.75, "voice");
+      }
     }
 
     // THE NIGHT's own endings: the slate date's calipers-as-drops, layering

@@ -53,6 +53,7 @@ import {
 import { ZONE_NAMES } from "../zone";
 import { drawSeasonField, windowBaseClock } from "./fieldlayer";
 import { actCueLevel, drawActCue } from "./shared";
+import { drawOpeningPlay } from "./players";
 import type { Frame } from "./types";
 
 /** Where the plate speaks, in court tenths. Above the arc, where no season has
@@ -603,6 +604,10 @@ const CARD_TURN_SECONDS = 3;
  * board returns under the card's last seconds, so the next season moves off
  * from it.
  */
+/** The share of the opening beat one heading takes to leave, and the next to
+ *  arrive after it. */
+const HEADING_TURN = 0.12;
+
 function drawCensusWindow(f: Frame, season: Season, dayPts: DayPoints): void {
   const { st, data, remains } = f;
   const meta = season.points_by_day!;
@@ -618,14 +623,19 @@ function drawCensusWindow(f: Frame, season: Season, dayPts: DayPoints): void {
   if (st.phase < night.from) {
     // The season before, leaving with its field.
     const before = st.prev !== null ? data.byYear.get(st.prev) : undefined;
-    const left = ease(progressInWindowSpan(st.phase, WINDOW_ONE_WITHDRAW_SPAN));
+    const through = progressInWindowSpan(st.phase, WINDOW_ONE_WITHDRAW_SPAN);
+    const left = ease(through);
+    // One heading at a time: the season before gives its line up early in the
+    // beat and this season's comes in after it, so the two never share it.
+    const headOut = ease(through / HEADING_TURN);
+    const headIn = ease((through - HEADING_TURN) / HEADING_TURN);
     if (before) {
       strikeBoard(f, settledBoard(before), remains * (1 - left), shareFigure);
       strikeHeading(f, [`${before.season}  ·  ${before.attempts.toLocaleString()} SHOTS COUNTED`,
-        `BY THE NBA'S OWN ${Z} ZONES`], 1 - left);
+        `BY THE NBA'S OWN ${Z} ZONES`], 1 - headOut);
     }
     strikeHeading(f, [`${season.season}  ·  COUNTED DAY BY DAY`,
-      `${meta.window_days} DAYS, AS THE RECORD FILED THEM`], left);
+      `${meta.window_days} DAYS, AS THE RECORD FILED THEM`], headIn);
     censusField(f, true);
     return;
   }
@@ -746,5 +756,6 @@ export function drawCensusHand(f: Frame): void {
     : null;
   if (dayPts) drawCensusWindow(f, season, dayPts);
   else drawCensusSeason(f, season);
+  drawOpeningPlay(f, 300);
   for (const act of CUED_ACTS) drawActCue(f, act);
 }

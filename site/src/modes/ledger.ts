@@ -59,6 +59,7 @@ import {
   WINDOW_ONE_WITHDRAW_SPAN,
   windowSecondAtPhase,
 } from "../window-score";
+import { drawOpeningPlay } from "./players";
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue, seasonClock } from "./shared";
 import type { Frame } from "./types";
@@ -943,6 +944,7 @@ export function drawLedgerHand(f: Frame): void {
     dim: remains * 0.6, reveal: true, prewarm: true, entry: WINDOW_ONE_WITHDRAW_SPAN,
     entryEven: true,
   });
+  drawOpeningPlay(f, 345);
 
   // The labels still address the fixed-seed sample, and must. At full density a
   // label would live a fraction of a frame - the arrival window advances far

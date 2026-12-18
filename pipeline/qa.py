@@ -37,6 +37,7 @@ Usage: python3 pipeline/qa.py                  # the full shipping gate
 import argparse
 import json
 import math
+from collections import defaultdict
 import struct
 import sys
 from datetime import date as _date
@@ -406,6 +407,13 @@ PAINT_OFF_PLATE_VERTICES = 1971
 # literally the same tenths, and two distinct bodies drawn to within one
 # coordinate quantum for half a second is that signature.
 BYTE_COINCIDENCE_FT = 0.1
+# THE PLAYERS (site/src/modes/players.ts). How near a canvas's shooter and
+# defender must stand to the two ends of a release measurement for the two to be
+# one shot, and the share of canvases that must join for the test to mean
+# anything. Measured 2026-12-18: 244 of 249 join, none with the defender among
+# the shooter's own five.
+TEAM_SAME_SHOT_FT = 1.0
+TEAM_JOINED_SHARE = 0.9
 
 # No body or ball may be drawn faster than this. Derived from the corpus rather
 # than chosen: paint.json publishes p99 speeds of 18.3 ft/s for bodies and 45
@@ -2815,6 +2823,7 @@ def group_paint(g, ctx):
     if _paint_index(g, p, strokes, verts):
         _paint_geometry(g, p, strokes, verts)
         _paint_coincidence(g, p, strokes, verts)
+        _paint_teams(g, ctx, p, strokes, verts)
     else:
         g.info("the index does not describe this vertex array, so the geometry and "
                "coincidence passes are not run - there is nothing coherent to ask them of")
@@ -3087,6 +3096,73 @@ def _paint_coincidence(g, p, strokes, verts):
            f"holding one detection twice ({co['spans_refused_alt']} at the alternate "
            f"{co['tolerance_alt']} ft); {co['hist'].get('0.0', 0)} of those sat at exactly "
            f"0.0 ft, which is the feed repeating a row")
+
+
+def _paint_teams(g, ctx, p, strokes, verts):
+    """The body slots are the two teams, asked of the bytes.
+
+    The site draws slots 0-4 and 5-9 of a canvas as the two sides: the feed
+    lists one team's five and then the other's, and paint.py keeps that order.
+    Nothing shipped says so, so it is tested against an independent file. A
+    canvas is the run-up to one corroborated shot, and window_measures.bin holds
+    that shot's shooter and nearest defender, found by window.py from the team
+    ids. So: the body nearest the ball when it leaves is the shooter; the
+    measurement on that day whose shooter stands on that body is the same shot;
+    and the body standing on its defender must be one of the OTHER five. The
+    site plays only canvases that pass (site/src/modes/players.ts:scenesOf).
+    """
+    w = ctx.json(g, "window.json")
+    buf = ctx.raw(g, "window_measures.bin")
+    if w is None or buf is None:
+        return
+    m = decode_measures(buf, w["measures_bin"])
+    if not m["n"]:
+        return
+    by_day = defaultdict(list)
+    for i in range(m["n"]):
+        by_day[int(m["day"][i])].append(i)
+    canvases = defaultdict(list)
+    for st in strokes:
+        canvases[st[2]].append(st)
+    offsets = p["day_offsets"]
+    near = TEAM_SAME_SHOT_FT * 10
+
+    def end(st):
+        v = verts[st[0] + st[1] - 1]
+        return v[0], v[1]
+
+    joined, own_five = 0, []
+    for canvas, ss in sorted(canvases.items()):
+        balls = [st for st in ss if st[3] == 1]
+        bodies = {st[4]: st for st in ss if st[3] == 0}
+        if len(balls) != 1 or sorted(bodies) != list(range(10)) or len(ss) != 11:
+            continue
+        bx, by = end(balls[0])
+        shooter = min(bodies, key=lambda k: math.hypot(end(bodies[k])[0] - bx,
+                                                        end(bodies[k])[1] - by))
+        sx, sy = end(bodies[shooter])
+        day = offsets[ss[0][5]] if ss[0][5] < len(offsets) else -1
+        cands = [(math.hypot(m["x"][i] - sx, m["y"][i] - sy), i) for i in by_day.get(day, [])]
+        if not cands or min(cands)[0] > near:
+            continue
+        i = min(cands)[1]
+        others = [k for k in bodies if k != shooter]
+        defender = min(others, key=lambda k: math.hypot(end(bodies[k])[0] - m["dx"][i],
+                                                         end(bodies[k])[1] - m["dy"][i]))
+        dxy = end(bodies[defender])
+        if math.hypot(dxy[0] - m["dx"][i], dxy[1] - m["dy"][i]) > near:
+            continue
+        joined += 1
+        if (defender < 5) == (shooter < 5):
+            own_five.append(canvas)
+    g.check("no canvas files the shot's nearest defender among the shooter's own five",
+            own_five, [])
+    g.holds("most canvases can be read as two teams against the release measurements",
+            joined >= TEAM_JOINED_SHARE * len(canvases),
+            f"{joined} of {len(canvases)}")
+    g.info(f"{joined} of {len(canvases)} canvases join their shot's release measurement "
+           f"at both ends within {TEAM_SAME_SHOT_FT} ft; in every one the nearest defender "
+           f"is a body of the other five slots from the shooter")
 
 
 def _full_rate(vs):

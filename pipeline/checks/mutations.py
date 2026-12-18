@@ -1445,6 +1445,26 @@ def m_paint_coincident(d):
     (d / "paint_strokes.bin").write_bytes(bytes(vraw))
 
 
+def m_paint_teams_shuffled(d):
+    """The body slots no longer split into the two teams.
+
+    The site draws slots 0-4 and 5-9 as the two sides. Every body slot is turned
+    by two, which keeps eleven strokes and ten distinct slots per canvas - so
+    every count and continuity check still passes - while putting two of each
+    team among the other's five.
+    """
+    p = _load(d, "paint.json")
+    rec = p["files"]["index"]["record"]
+    size = struct.calcsize(rec)
+    raw = bytearray((d / "paint_index.bin").read_bytes())
+    for i in range(len(raw) // size):
+        s = list(struct.unpack_from(rec, raw, i * size))
+        if s[3] == 0:
+            s[4] = (s[4] + 2) % 10
+            struct.pack_into(rec, raw, i * size, *s)
+    (d / "paint_index.bin").write_bytes(bytes(raw))
+
+
 def m_paint_shipped_min(d):
     """A shipped canvas whose two closest bodies sat inside the rule.
 
@@ -1759,6 +1779,9 @@ CASES = [
          m_offset_direct_search, "445 games decided on a vector where zero could not lose"),
     Case("paint-coincident", ["paint"], "no canvas draws two bodies inside one coordinate quantum",
          m_paint_coincident, "Rule 7: one detection painted twice, perfectly continuous"),
+    Case("paint-teams-shuffled", ["paint"],
+         "no canvas files the shot's nearest defender among the shooter's own five",
+         m_paint_teams_shuffled, "the players drawn on the wrong sides, every count intact"),
     Case("paint-shipped-min", ["paint"],
          "no shipped canvas holds two bodies closer than the rule allows",
          m_paint_shipped_min, "Rule 7 at the precision it was measured at"),

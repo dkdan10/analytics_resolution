@@ -31,6 +31,7 @@ import {
 } from "../game";
 import { clearStamps } from "../marks";
 import { clearCensusCaches } from "../modes/census";
+import { clearPlayerCaches } from "../modes/players";
 import { ACT_CUE_SECONDS } from "../modes/shared";
 import { clearCanvas } from "../modes/hand";
 import { clearLedgerCaches } from "../modes/ledger";
@@ -313,6 +314,8 @@ export function cold(): void {
   // THE WASH's lanes: the fold's accumulator and its front/delta
   // surfaces. Same trap again — an unregistered lane is a false PURE.
   clearWashes();
+  // THE PLAYERS' scene list and programme, derived once from the decoded tables.
+  clearPlayerCaches();
 }
 
 export interface Beat {

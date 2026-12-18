@@ -33,6 +33,7 @@ import {
   factNum,
   type HeroShot,
   type Measures,
+  type Strokes,
   type WindowFile,
 } from "../data";
 import { contextDisplay, ROOM_TEXT_MIN_PX, setContextDisplay } from "../display";
@@ -63,9 +64,13 @@ import {
   MEASURE_CLOSE_TERMINAL_TO,
   MEASURE_WINDOW_TERMINAL_SPAN,
   WINDOW_BEATS,
+  WINDOW_DURATION_SECONDS,
   WINDOW_SEASON_CREST,
 } from "../window-score";
 import { drawSeasonField } from "./fieldlayer";
+import {
+  drawScene, sceneProgramme, scenesAt, spell, type ScenePlay, type SceneSlot,
+} from "./players";
 import { arrivedThrough, cumulativeByDay, drawActCue, seasonClock } from "./shared";
 import type { Frame } from "./types";
 
@@ -126,19 +131,6 @@ function fade(x: number, inAt = 0.01, outAt = 0.99): number {
 /** A measured figure as a struck numeral, in the piece's own face. */
 function struck(v: number): string {
   return v.toFixed(1).replace(".", "·");
-}
-
-/**
- * A small COUNT, spelled. The piece says "THESE FOUR CATEGORIES" because that
- * is how a wall label reads, and the four used to be typed here - so the slug
- * would have gone on saying four if the league had ever published five. This
- * formats a number the artifact supplies; it never supplies one.
- */
-const WORDS = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN",
-  "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE"];
-
-function spell(n: number): string {
-  return WORDS[n] ?? String(n);
 }
 
 // --- marks -------------------------------------------------------------------
@@ -515,6 +507,90 @@ function scopeUnderArc(
   return { lines, y: (lowest + highest) / 2 };
 }
 
+// --- the players and the line between two of them ------------------------------
+
+/** What the beats need to put a scene on the floor. */
+interface Floor {
+  strokes: Strokes;
+  programme: SceneSlot[];
+  /** Seconds into the window. */
+  sec: number;
+}
+
+/**
+ * One scene as THE MEASURE reads it: ten players and the ball run up to a
+ * shot, and the instant the ball leaves, the line from the shooter to the
+ * nearest defender is drawn and its length struck beside it. The line and the
+ * figure are that shot's own row of the release measurements, the same row
+ * the flood draws as one stick among thousands.
+ */
+function drawMeasuredScene(
+  f: Frame, w: WindowFile, m: Measures, floor: Floor, play: ScenePlay, a: number,
+  loud: boolean,
+): void {
+  const { ctx, view } = f;
+  const { scene } = play.slot;
+  const afterSeconds = play.after * play.slot.after;
+  drawScene(ctx, view, floor.strokes, play, a, {
+    standDown: play.after / 0.55,
+    settle: (play.after - 0.15) / 0.75,
+  });
+  if (!(play.after > 0)) return;
+
+  const i = scene.measure;
+  const env = a * play.alpha;
+  const drawn = Math.min(1, afterSeconds / 0.35);
+  const sx = m.x[i]!;
+  const sy = m.y[i]!;
+  const ex = sx + (m.dx[i]! - sx) * drawn;
+  const ey = sy + (m.dy[i]! - sy) * drawn;
+  ctx.save();
+  ctx.strokeStyle = `rgba(${BONE_RGB}, ${env})`;
+  ctx.lineWidth = loud ? 2.5 : 2;
+  ctx.beginPath();
+  ctx.moveTo(view.sx(sx), view.sy(sy));
+  ctx.lineTo(view.sx(ex), view.sy(ey));
+  ctx.stroke();
+  ctx.restore();
+
+  // The figure stands beside the line's middle, set outward from it so it
+  // never sits on the line or on either player; near a sideline it turns in.
+  const mx = (sx + m.dx[i]!) / 2;
+  const my = (sy + m.dy[i]!) / 2;
+  const reach = Math.abs(m.dx[i]! - sx) / 2 + 22;
+  const right = Math.abs(mx) > 150 ? mx < 0 : mx >= 0;
+  const room = contextDisplay(ctx) === "room";
+  const px = Math.max(room ? 18 : 12, (loud ? 20 : 16) * (view.scale / 2));
+  const sub = Math.max(room ? 13 : SLUG_MIN_PX, px * 0.5);
+  const lx = view.sx(mx + (right ? reach : -reach));
+  const ly = view.sy(my);
+  const figure = env * Math.min(1, afterSeconds / 0.5);
+  const name = (w.contest.buckets[m.bucket[i]!]?.name ?? "").toUpperCase();
+  ctx.save();
+  ctx.textAlign = right ? "left" : "right";
+  ctx.textBaseline = "middle";
+  ctx.font = `${px}px ${INSCRIPTION_FAMILY}`;
+  ctx.fillStyle = `rgba(${BONE_RGB}, ${figure})`;
+  ctx.fillText(`${struck(m.dist[i]! / 10)} FT`, lx, ly - (loud && name ? sub * 0.6 : 0));
+  if (loud && name) {
+    ctx.font = `${sub}px ${INSCRIPTION_FAMILY}`;
+    ctx.letterSpacing = `${sub * 0.14}px`;
+    ctx.fillStyle = `rgba(${BONE_RGB}, ${figure * 0.8})`;
+    ctx.fillText(name, lx, ly + px * 0.62);
+    ctx.letterSpacing = "0px";
+  }
+  ctx.restore();
+}
+
+/** Every scene on the floor at this instant. */
+function drawFloor(f: Frame, w: WindowFile, m: Measures | null, floor: Floor | null,
+                   a: number): void {
+  if (!floor || !m) return;
+  for (const play of scenesAt(floor.programme, floor.sec)) {
+    drawMeasuredScene(f, w, m, floor, play, a, play.slot === floor.programme[0]);
+  }
+}
+
 // --- Act III, four beats -----------------------------------------------------
 
 /** ONE — a single shot, its caliper closing in real geometry. SINGULAR because
@@ -522,12 +598,22 @@ function scopeUnderArc(
  *  measure made watchable, and the crowd it used to share the beat with (one
  *  hero per category) belongs to the flood now. The first hero is the
  *  mechanical choice — provisional, and one line to change. */
-function beatOne(f: Frame, w: WindowFile, k: number): void {
+function beatOne(f: Frame, w: WindowFile, k: number, m: Measures | null,
+                 floor: Floor | null): void {
   const { ctx, view, remains } = f;
+  const a = fade(k) * remains;
+  if (floor && m && floor.programme.length) {
+    drawFloor(f, w, m, floor, a);
+    drawSlug(ctx, view, [
+      "ONE SHOT · THE DISTANCE AT THE MOMENT THE BALL LEAVES THE HAND",
+      "SOLID: THE TEAM WITH THE BALL · OPEN: THE TEAM DEFENDING",
+    ], { x: 0, y: 345 }, a * 0.7, "voice");
+    return;
+  }
+  // Without the paint's scenes: the one tracked pair the window file carries.
   const h: HeroShot | undefined = w.contest.heroes[0];
   if (!h) return;
 
-  const a = fade(k) * remains;
   // The closing takes most of the beat; the finished measure holds the rest,
   // so the one number the beat makes is on the plate long enough to be read.
   const t = Math.min(1, k / 0.88);
@@ -593,7 +679,8 @@ function beatOne(f: Frame, w: WindowFile, k: number): void {
  *  opening beat showed once, made every few seconds somewhere in the league
  *  for one real evening. The day bound comes from the slate artifact's own
  *  key, never typed here. */
-function beatNight(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
+function beatNight(f: Frame, w: WindowFile, k: number, m: Measures | null,
+                   floor: Floor | null): void {
   const { ctx, view, remains } = f;
   const sf = f.data.slateFile;
   if (!m || !m.n || !sf) return;
@@ -615,6 +702,7 @@ function beatNight(f: Frame, w: WindowFile, k: number, m: Measures | null): void
       alpha, CALIPER_SERIF_FLOOD);
   }
   ctx.restore();
+  drawFloor(f, w, m, floor, a);
 
   // The night's own date, from the record's day byte — the same stamp the
   // season beat sweeps.
@@ -642,7 +730,8 @@ function beatNight(f: Frame, w: WindowFile, k: number, m: Measures | null): void
  *  authored easing (`seasonClock`), so the beat opens near the night's own
  *  pace and closes with weeks passing in a second — the machine's scale
  *  performed rather than stated. The four dead days stay dead at speed. */
-function beatSeason(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
+function beatSeason(f: Frame, w: WindowFile, k: number, m: Measures | null,
+                    floor: Floor | null): void {
   const { ctx, view, remains } = f;
   const a = fade(k) * remains;
 
@@ -664,6 +753,7 @@ function beatSeason(f: Frame, w: WindowFile, k: number, m: Measures | null): voi
         alpha, CALIPER_SERIF_FLOOD);
     }
     ctx.restore();
+    drawFloor(f, w, m, floor, a);
 
     // The date the leading edge has reached — the corpus traversed as its own
     // calendar, now at the crescendo's pace.
@@ -777,9 +867,19 @@ export function drawMeasureHand(f: Frame): void {
     drawSeasonField(f, { dim: remains * 0.45, reveal: true, prewarm: true });
     const m = data.measures();
     const p = st.phase;
-    if (p < BEAT.one[1]) beatOne(f, w, win(p, BEAT.one));
-    else if (p < BEAT.night[1]) beatNight(f, w, win(p, BEAT.night), m);
-    else if (p < BEAT.season[1]) beatSeason(f, w, win(p, BEAT.season), m);
+    const strokes = data.strokes();
+    const season = data.byYear.get(st.year!);
+    const sf = data.slateFile;
+    const floor: Floor | null = strokes && data.paint && m && season && sf
+      ? {
+        strokes,
+        programme: sceneProgramme(strokes, data.paint, m, season, sf.day),
+        sec: p * WINDOW_DURATION_SECONDS,
+      }
+      : null;
+    if (p < BEAT.one[1]) beatOne(f, w, win(p, BEAT.one), m, floor);
+    else if (p < BEAT.night[1]) beatNight(f, w, win(p, BEAT.night), m, floor);
+    else if (p < BEAT.season[1]) beatSeason(f, w, win(p, BEAT.season), m, floor);
     else beatClose(f, w, win(p, BEAT.close), m);
     return;
   }

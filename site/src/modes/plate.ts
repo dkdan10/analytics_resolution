@@ -41,6 +41,7 @@ import {
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue } from "./shared";
 import { drawQuarrel } from "./stack";
+import { drawClipBodies } from "./players";
 import type { Frame } from "./types";
 
 /**
@@ -222,6 +223,8 @@ export function drawPlateHand(f: Frame): void {
     drawGameEvents(ctx, view, gf, gameFrame, env * GAME_DRIED);
     drawGameEventsWet(ctx, view, gf, gameFrame, env,
       { from: pos.f0, to: clipUpto }, (u) => gameWetness(ageOf(u)));
+    drawClipBodies(ctx, view, gm, sp.start, sp.dur, pos, gf.hz,
+      p * secondsFor(year), env);
 
   }
 

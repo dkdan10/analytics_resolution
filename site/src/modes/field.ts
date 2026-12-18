@@ -22,6 +22,7 @@ import {
   progressInWindowSpan,
 } from "../window-score";
 import type { Frame } from "./types";
+import { drawOpeningPlay } from "./players";
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue } from "./shared";
 
@@ -80,6 +81,7 @@ export function drawFieldHand(f: Frame): void {
   if (fade > 0) {
     drawSlug(ctx, view, ["COLOURED BY THE NBA'S OWN ZONES"], { x: 0, y: 400 }, fade);
   }
+  drawOpeningPlay(f, 345, true);
 
   // The boundaries named (S1): the cue's anchor sits clear of the zone
   // attribution above.
