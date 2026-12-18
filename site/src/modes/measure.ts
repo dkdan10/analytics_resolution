@@ -530,7 +530,7 @@ function beatOne(f: Frame, w: WindowFile, k: number): void {
   const a = fade(k) * remains;
   // The closing takes most of the beat; the finished measure holds the rest,
   // so the one number the beat makes is on the plate long enough to be read.
-  const t = Math.min(1, k / 0.62);
+  const t = Math.min(1, k / 0.88);
   const frames = h.track.filter((p): p is number[] => p !== null);
   if (!frames.length) return;
   const idx = Math.min(frames.length - 1, Math.floor(t * (frames.length - 1)));
@@ -725,7 +725,7 @@ function beatSeason(f: Frame, w: WindowFile, k: number, m: Measures | null): voi
  */
 function beatClose(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
   const { ctx, view, remains } = f;
-  const remain = Math.max(0, 1 - k / 0.7);
+  const remain = Math.max(0, 1 - k / 0.92);
   // This beat used to open at full strength while the one before it had just
   // faded to nothing, so the plate went from empty to three times the flood in
   // a single second - a hard arrival, where the piece's only cut is 2010-11. It
@@ -774,7 +774,7 @@ export function drawMeasureHand(f: Frame): void {
   if (st.act === 3 && w) {
     // The field recedes almost entirely: for the whole of the window's dilated
     // segment the caliper is the subject and the dots are only where it lands.
-    drawSeasonField(f, { dim: remains * 0.3, reveal: true, prewarm: true });
+    drawSeasonField(f, { dim: remains * 0.45, reveal: true, prewarm: true });
     const m = data.measures();
     const p = st.phase;
     if (p < BEAT.one[1]) beatOne(f, w, win(p, BEAT.one));

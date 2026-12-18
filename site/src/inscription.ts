@@ -15,7 +15,7 @@
 import type { Season } from "./data";
 import { contextDisplay, ROOM_TEXT_MIN_PX } from "./display";
 import { BONE_RGB, INSCRIPTION_FAMILY, SLUG_FAMILY } from "./palette";
-import type { View } from "./plate";
+import { COURT, type View } from "./plate";
 import {
   SLUG_ASIDE_ALPHA,
   SLUG_ASIDE_TENTHS,
@@ -29,7 +29,7 @@ import {
   STRIKE_SHADOW_MAX,
 } from "./scalars";
 import {
-  ARRIVAL_TAIL, SEASON_SECONDS, WINDOW_YEAR,
+  SEASON_SECONDS, WINDOW_YEAR,
   type Schedule,
 } from "./timeline";
 import {
@@ -71,7 +71,11 @@ const RING_R = 172;
  */
 const STRIKE_IN = 0.8;
 const HOLD = 0.8;
-const STRIKE_DELAY = ARRIVAL_TAIL * SEASON_SECONDS;
+/** Where in a season its numeral is struck, as a share of the season: with
+ *  the marks well under way, leaving the numeral time to be read and to
+ *  travel to the ring before the next season begins. */
+const STRIKE_PHASE = 0.42;
+const STRIKE_DELAY = STRIKE_PHASE * SEASON_SECONDS;
 
 const FACE_SIZE = 34;
 /** Small enough that a numeral per season fits the annulus without touching,
@@ -362,6 +366,9 @@ export function slugSlots(
   return slots;
 }
 
+/** How much of the court's width a centred block of type may take. */
+const SLUG_COURT_SHARE = 0.96;
+
 export function drawSlug(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -381,12 +388,23 @@ export function drawSlug(
   if (alpha <= 0.01) return;
   const r = SLUG_RANK[rank];
   const room = contextDisplay(ctx) === "room";
-  const px = slugPx(ctx, view, rank);
+  let px = slugPx(ctx, view, rank);
   const ink = room
     ? Math.max(r.alpha, rank === "voice" ? 0.94 : rank === "statement" ? 0.84 : 0.76)
     : r.alpha;
   ctx.save();
   setSlugFace(ctx, px);
+  // A block centred on the court stays inside it: the margins either side
+  // belong to the page's own words. A line too long for the court at this
+  // size is set smaller, down to the smallest size type is set at.
+  if (at.x === 0 && rotation === 0) {
+    const avail = view.s(COURT.x1 - COURT.x0) * SLUG_COURT_SHARE;
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    if (widest > avail) {
+      px = Math.max(SLUG_MIN_PX, px * avail / widest);
+      setSlugFace(ctx, px);
+    }
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * ink})`;

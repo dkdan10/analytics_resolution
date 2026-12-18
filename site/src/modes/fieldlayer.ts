@@ -17,7 +17,7 @@ import {
 import { drawPin } from "../marks";
 import type { View } from "../plate";
 import { DEVELOP_STATES, RESIDENCE_ALPHA } from "../scalars";
-import { ACT0_SECONDS, ARRIVAL_TAIL, CUT_YEAR, SEASON_SECONDS, type State } from "../timeline";
+import { ACT0_SECONDS, CUT_YEAR, type State } from "../timeline";
 import {
   PLATE_WITHDRAW_SPAN,
   WINDOW_BEATS,
@@ -131,7 +131,7 @@ function residenceEnvelope(phase: number): number {
  * the close floods the remainder and holds the finished layer. Null wherever
  * the season ships no calendar, and the shared arrival envelope stands.
  */
-function windowBaseClock(phase: number, season: Season): WindowFoldClock | null {
+export function windowBaseClock(phase: number, season: Season): WindowFoldClock | null {
   const meta = season.points_by_day;
   if (!meta) return null;
   const night = WINDOW_BEATS.find((b) => b.id === "night")!;
@@ -147,6 +147,11 @@ function windowBaseClock(phase: number, season: Season): WindowFoldClock | null 
  *  owed; the rest of the tail is slack for a slow clock. It decides when work
  *  is done and cannot change a pixel. */
 const PREWARM_DEADLINE = 0.75;
+
+/** How long before a season ends the next one's layers start being built.
+ *  Its own length, not the season's rest: the work takes what it takes however
+ *  the seasons are paced. It decides when work is done and cannot change a pixel. */
+const PREWARM_LEAD_SECONDS = 4;
 
 /**
  * Ask for what the coming hand-over will read, and pay toward it.
@@ -198,7 +203,7 @@ function payAhead(
   left: number,
   receding: { season: Season; grain: GrainProfile; pts: Points } | null,
 ): void {
-  const lead = (1 - ARRIVAL_TAIL) * SEASON_SECONDS;
+  const lead = PREWARM_LEAD_SECONDS;
   if (left >= lead) return;
   const owed = Math.min(1, (lead - left) / (lead * PREWARM_DEADLINE));
 

@@ -1,9 +1,10 @@
-/** Viewer-distance configuration.
+/** Type size and line contrast.
  *
- * `near` preserves the original laptop/exhibit material. `room` changes only
- * legibility-bearing presentation choices: type floors, essential line
- * contrast and persistent context. It is configuration supplied to a pure
- * frame, never inferred from canvas size inside a hand.
+ * `room` is what the page serves: type no smaller than `ROOM_TEXT_MIN_PX`,
+ * court lines that can be seen, and a label saying which rendering and season
+ * are on screen. `near` is the earlier, smaller setting, kept behind
+ * `?display=near`. It is passed to a frame, never worked out from the canvas
+ * size inside a rendering.
  */
 export type DisplayProfile = "near" | "room";
 
@@ -26,13 +27,13 @@ export function setContextDisplay(
 }
 
 export function contextDisplay(ctx: CanvasRenderingContext2D): DisplayProfile {
-  return CONTEXT_PROFILE.get(ctx) ?? "near";
+  return CONTEXT_PROFILE.get(ctx) ?? "room";
 }
 
-export function displayFromQuery(q: URLSearchParams, talk: boolean): DisplayProfile {
+export function displayFromQuery(q: URLSearchParams, _talk = false): DisplayProfile {
   const requested = q.get("display");
   if (requested === "near" || requested === "room") return requested;
-  return talk ? "room" : "near";
+  return "room";
 }
 
 /** Largest DPR inside the backing-pixel budget while retaining the supported

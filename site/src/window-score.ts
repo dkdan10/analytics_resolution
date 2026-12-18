@@ -217,8 +217,8 @@ export const PLATE_GESTURE_END_PHASE = phaseAtWindowSecond(
   PLATE_GESTURE_LAST_SECONDS + PLATE_GESTURE_LIFE_SECONDS,
 );
 
-export const PLATE_SHELL_FROM_PHASE = phaseAtWindowSecond(135);
-export const PLATE_SHELL_FULL_PHASE = phaseAtWindowSecond(138);
+export const PLATE_SHELL_FROM_PHASE = phaseAtWindowSecond(143);
+export const PLATE_SHELL_FULL_PHASE = phaseAtWindowSecond(148);
 export const PLATE_SHELL_SPAN = {
   id: "shell",
   title: "the record's last file",
@@ -389,23 +389,22 @@ export const MEASURE_WINDOW_STOPS = [
   { id: "terminal", title: "terminal dates", at: MEASURE_WINDOW_TERMINAL_SPAN.from },
 ] as const satisfies readonly WindowStop[];
 
-// --- THE CENSUS: artifact-weighted filings, then MACHINE SAW ---------------
-
+// --- THE CENSUS: the count, then what the cameras saw ----------------------
 export const MACHINE_SAW_TITLE = "BODY POSITIONS THE MACHINE SAW";
-export const CENSUS_FILING_MIN_SECONDS = 6;
-export const CENSUS_FILING_COMPLETE = 0.65;
-export const CENSUS_FILING_HOLD_TO = 0.92;
-export const CENSUS_FILING_FADE = 0.08;
-export const MACHINE_SAW_BUILD_SECONDS = 8;
+/** How long the count takes to run on from the window's last day to the whole
+ *  season once the close begins, before the card. */
+export const CENSUS_REMAINDER_SECONDS = 6;
+/** How long the card takes to write itself, first figure to last line. */
+export const MACHINE_SAW_BUILD_SECONDS = 17;
 
 export const CENSUS_MACHINE_SAW_SPAN = {
   id: "machine-saw",
   title: MACHINE_SAW_TITLE,
-  from: BEAT_CLOSE.from,
+  from: BEAT_CLOSE.from + CENSUS_REMAINDER_SECONDS / WINDOW_DURATION_SECONDS,
   to: BEAT_CLOSE.to,
 } as const satisfies PhaseSpan;
 
-/** The first completed MACHINE SAW frame; CLOSE then holds it for ~20s. */
+/** The first frame with the whole card written. */
 export const CENSUS_MACHINE_SAW_FULL_PHASE = Math.min(
   CENSUS_MACHINE_SAW_SPAN.to,
   CENSUS_MACHINE_SAW_SPAN.from + MACHINE_SAW_BUILD_SECONDS / WINDOW_DURATION_SECONDS,
@@ -416,51 +415,6 @@ export const CENSUS_MACHINE_SAW_STOP = {
   title: CENSUS_MACHINE_SAW_SPAN.title,
   at: CENSUS_MACHINE_SAW_SPAN.from,
 } as const satisfies WindowStop;
-
-export interface CensusWindowFiling {
-  readonly taxonomy: string;
-  readonly title: string;
-  readonly count: number;
-}
-
-export interface CensusWindowStop extends PhaseSpan {
-  readonly taxonomy: string | null;
-}
-
-/** Divide the pre-close score from artifact counts; no renderer types enter. */
-export function censusWindowStops(
-  filings: readonly CensusWindowFiling[],
-  durationSeconds = WINDOW_DURATION_SECONDS,
-): CensusWindowStop[] {
-  const duration = Math.max(Number.EPSILON, durationSeconds);
-  const filingSeconds = duration * BEAT_CLOSE.from;
-  const total = filings.reduce((sum, filing) => sum + filing.count, 0) || 1;
-  const spare = Math.max(
-    0,
-    filingSeconds - CENSUS_FILING_MIN_SECONDS * filings.length,
-  );
-  const stops: CensusWindowStop[] = [];
-  let at = 0;
-  filings.forEach((filing, index) => {
-    const seconds = CENSUS_FILING_MIN_SECONDS + spare * filing.count / total;
-    stops.push({
-      taxonomy: filing.taxonomy,
-      id: filing.taxonomy,
-      title: filing.title,
-      from: at / duration,
-      to: index === filings.length - 1 ? BEAT_CLOSE.from : (at + seconds) / duration,
-    });
-    at += seconds;
-  });
-  stops.push({
-    taxonomy: null,
-    id: CENSUS_MACHINE_SAW_SPAN.id,
-    title: CENSUS_MACHINE_SAW_SPAN.title,
-    from: CENSUS_MACHINE_SAW_SPAN.from,
-    to: CENSUS_MACHINE_SAW_SPAN.to,
-  });
-  return stops;
-}
 
 // --- THE STACK: UI response belongs to the score too -----------------------
 
@@ -580,13 +534,7 @@ export const WINDOW_SCORE = {
     withdrawPhase: LEDGER_WINDOW_WITHDRAW_PHASE,
   },
   census: {
-    stopsForFilings: censusWindowStops,
-    filing: {
-      minimumSeconds: CENSUS_FILING_MIN_SECONDS,
-      completeLocal: CENSUS_FILING_COMPLETE,
-      holdToLocal: CENSUS_FILING_HOLD_TO,
-      fadeLocal: CENSUS_FILING_FADE,
-    },
+    remainderSeconds: CENSUS_REMAINDER_SECONDS,
     machineSaw: {
       span: CENSUS_MACHINE_SAW_SPAN,
       stop: CENSUS_MACHINE_SAW_STOP,

@@ -67,7 +67,7 @@ export const SCALARS = {
   // --- field.ts — every shot, baked into one image -------------------------
   TONE_K: {
     class: "authored",
-    value: 35000,
+    value: 90000,
     material: true,
     controls:
       "the tone curve's slope: how fast a coordinate's share of its season " +
@@ -1116,7 +1116,7 @@ export const SCALARS = {
   },
   CENSUS_FIELD_DIM: {
     class: "authored",
-    value: 0.5,
+    value: 0.8,
     material: true,
     controls:
       "how far the season's marks are held back beneath the filing. The census " +
@@ -1190,7 +1190,7 @@ export const SCALARS = {
   // --- modes/census.ts — the tally's own type ------------------------------
   CENSUS_HEAD_ALPHA: {
     class: "authored",
-    value: 0.75,
+    value: 0.9,
     material: false,
     controls: "the tally's own heading line - the season and the count classified so far.",
   },
@@ -1205,7 +1205,7 @@ export const SCALARS = {
   },
   CENSUS_SUB_ALPHA: {
     class: "authored",
-    value: 0.45,
+    value: 0.7,
     material: false,
     controls:
       "the line beneath it, naming how many categories in how many taxonomies. " +
@@ -1267,13 +1267,13 @@ export const SCALARS = {
   },
   SLUG_VOICE_ALPHA: {
     class: "authored",
-    value: 0.78,
+    value: 0.92,
     material: false,
     controls: "how far the loudest rank is lifted out of the ground it sits on.",
   },
   SLUG_STATEMENT_ALPHA: {
     class: "authored",
-    value: 0.62,
+    value: 0.8,
     material: false,
     controls:
       "the ordinary rank's ink. Every slug in the piece used to be multiplied by " +
@@ -1281,7 +1281,7 @@ export const SCALARS = {
   },
   SLUG_ASIDE_ALPHA: {
     class: "authored",
-    value: 0.5,
+    value: 0.68,
     material: false,
     controls: "the subordinate rank's ink, and the value every slug used to take.",
   },

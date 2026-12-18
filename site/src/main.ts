@@ -41,8 +41,9 @@ import {
 import { fmt, Navigator } from "./navigator";
 import { OVERVIEW_SECONDS, overviewAt } from "./overview";
 import { makeView } from "./plate";
+import { Intro } from "./intro";
 import { Player } from "./player";
-import { askAhead, PRELUDE_ENGRAVING, renderTo, type Target } from "./render";
+import { askAhead, renderTo, type Target } from "./render";
 import {
   DIRECT_KEYS,
   entryOf,
@@ -56,6 +57,7 @@ import { semanticAt, semanticStopById, semanticTime } from "./semantic";
 import { clearAtlas } from "./textatlas";
 import {
   ACT0_SECONDS,
+  OPENING_SECONDS,
   ACT_TITLES,
   buildSchedule,
   CUT_YEAR,
@@ -82,7 +84,7 @@ const credit = document.getElementById("credit")!;
 const assetButton = document.getElementById("asset-state") as HTMLButtonElement;
 
 const target: Target = { ctx, view: makeView(1, 1), dpr: 1 };
-let displayProfile: DisplayProfile = "near";
+let displayProfile: DisplayProfile = "room";
 
 interface RenderSurface {
   canvas: HTMLCanvasElement;
@@ -349,7 +351,7 @@ function playerStart(
   const paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     && q.get("autoplay") !== "1";
   if (!DIRECT_KEYS.some((key) => q.has(key))) {
-    return { offset: ACT0_SECONDS * PRELUDE_ENGRAVING, paused };
+    return { offset: OPENING_SECONDS, paused };
   }
   const named = selection.semanticMode ?? q.get("mode");
   if (!isModeId(named) || !rotationModes().includes(named)) {
@@ -532,6 +534,7 @@ async function main(): Promise<void> {
   let clock: Clock;
   let nav: Navigator | null = null;
   let player: Player | null = null;
+  let intro: Intro | null = null;
   if (overview) {
     clock = exhibitClock(0);
     credit.hidden = false;
@@ -552,6 +555,7 @@ async function main(): Promise<void> {
       position: () => tc.seconds,
     });
     player = panel;
+    intro = new Intro(document.getElementById("intro")!, data, schedule);
     bindPlayerKeys(panel);
     canvas.addEventListener("click", () => panel.togglePause());
     credit.hidden = false;
@@ -770,6 +774,7 @@ async function main(): Promise<void> {
       askAhead(t, data, schedule, modeOverride);
       nav?.update(t);
       player?.update(t);
+      intro?.update(t, modeOverride);
       if (displayProfile === "room" && !wantsNav && !playerRoute) {
         const st = stateAt(t, schedule);
         const mode = modeAt(t, schedule, modeOverride);

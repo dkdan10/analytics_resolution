@@ -148,6 +148,27 @@
       }
       #overview-title { left: auto; right: 22px; text-align: right; }
       #context-label[hidden], #overview-title[hidden] { display: none; }
+      /* The landing's own words, in the empty margin left of the court: what
+         this is, and which season is on screen. Only the player route shows it. */
+      #intro {
+        position: fixed;
+        z-index: 12;
+        left: 24px;
+        top: 22px;
+        width: min(250px, calc((100vw - 100vh) / 2 - 12px));
+        font-family: var(--mono);
+        color: rgba(232, 226, 214, 0.86);
+        pointer-events: none;
+        text-shadow: 0 1px 8px #0b0a09;
+      }
+      #intro[hidden] { display: none; }
+      #intro-title { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: 0.24em; color: var(--bone); }
+      #intro-line { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: rgba(232, 226, 214, 0.74); }
+      #intro-season { margin-top: 26px; font-size: 34px; line-height: 1.1; letter-spacing: 0.04em; color: var(--bone); font-variant-numeric: tabular-nums; }
+      #intro-act { margin-top: 6px; font-size: 13px; letter-spacing: 0.12em; color: rgba(232, 226, 214, 0.74); }
+      #intro-mode { margin-top: 18px; font-size: 13px; line-height: 1.55; color: rgba(232, 226, 214, 0.74); }
+      #intro-mode b { display: block; font-weight: 400; letter-spacing: 0.12em; color: rgba(232, 226, 214, 0.9); }
+      @media (max-aspect-ratio: 3/2) { #intro-line, #intro-mode { display: none; } #intro { width: auto; } }
       #full-entry {
         position: fixed;
         z-index: 13;
@@ -333,6 +354,7 @@
         body.player #player-modes { display: flex; flex-wrap: wrap; }
         body.player #player-title,
         body.player #player-keys { display: none; }
+        #intro { display: none; }
         body.player #player-scrub,
         body.player #player-clock { grid-column: auto; }
         body.player #credit,
@@ -812,6 +834,13 @@
     <noscript><p class="noscript">FADEAWAY draws itself with JavaScript, which is turned off here.<br /><a href="https://github.com/dkdan10/analytics_resolution">About the work</a></p></noscript>
     <div id="context-label" hidden></div>
     <div id="overview-title" hidden></div>
+    <section id="intro" hidden>
+      <p id="intro-title">FADEAWAY</p>
+      <p id="intro-line"></p>
+      <div id="intro-season"></div>
+      <div id="intro-act"></div>
+      <div id="intro-mode"></div>
+    </section>
     <section id="player" hidden>
       <div id="player-heading"></div>
       <div id="player-modes" role="radiogroup"></div>

@@ -940,7 +940,7 @@ export function drawLedgerHand(f: Frame): void {
   // The marks recede: here the description is the subject, and the dot is what
   // the description is about.
   drawSeasonField(f, {
-    dim: remains * 0.42, reveal: true, prewarm: true, entry: WINDOW_ONE_WITHDRAW_SPAN,
+    dim: remains * 0.6, reveal: true, prewarm: true, entry: WINDOW_ONE_WITHDRAW_SPAN,
     entryEven: true,
   });
 

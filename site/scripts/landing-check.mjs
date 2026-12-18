@@ -42,7 +42,7 @@
  *       season the record names;
  *    8  the panel's ground is the plate's, at the stylesheet's alpha, and no
  *       rule of the player types the ground;
- *    9  the opening frame is not darker than the frame after it;
+ *    9  the opening frame shows shots: it is brighter than the bare court;
  *   10  a name pressed on the first frame shown checks that name and brings the
  *       clock to the first season within the press's time;
  *   11  the full work, and a direct address, show none of the player's chrome
@@ -186,8 +186,9 @@ const READY_MS = 15_000;
 const POLL_MS = 50;
 /** Assertion ten: how long a press on the first frame has to land. */
 const FIRST_PRESS_MS = 1_000;
-/** Assertion nine: how far after the opening the frame it is held against is. */
-const PLATEAU_LATER_S = 2;
+/** Assertion nine: how long before the first season the bare court it is held
+ *  against is taken: the prelude's last instant, its words gone. */
+const PLATEAU_LATER_S = 0.05;
 /** The comparison seed: how far after the bare instant the spoiled frame is. */
 const SEED_LATER_S = 1;
 /** The timed seeks: how far into a season or a stop each one starts. */
@@ -546,15 +547,15 @@ async function lookAtProbe({ paths, size, later, plateauLater }) {
   }
 
   // Nine: the opening against the frame after it.
-  const opening = m.timeline.ACT0_SECONDS * m.render.PRELUDE_ENGRAVING;
+  const opening = m.timeline.OPENING_SECONDS;
   const openMode = m.modes.modeAt(opening, schedule, null);
   const statsAt = async (t) => (await window.__frameStats(request(openMode, t))).mean;
   const plateau = {
     mode: openMode,
     opening,
-    later: opening + plateauLater,
+    later: m.timeline.ACT0_SECONDS - plateauLater,
     meanAt: await statsAt(opening),
-    meanLater: await statsAt(opening + plateauLater),
+    meanLater: await statsAt(m.timeline.ACT0_SECONDS - plateauLater),
   };
 
   const lastButOne = segs[segs.length - 2];
@@ -733,7 +734,7 @@ const ASSERTIONS = [
   },
   {
     n: 9,
-    name: "the opening is not darker than the frame after it",
+    name: "the opening shows shots: it is brighter than the bare court before the first season",
     problems: (f) => {
       const p = f.probe.plateau;
       return p.meanAt < p.meanLater

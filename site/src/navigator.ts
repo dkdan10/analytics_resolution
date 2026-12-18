@@ -191,8 +191,7 @@ export function windowSubStops(
     // map and the filing cannot disagree about where a beat begins.
     const season = data.byYear.get(WINDOW_YEAR);
     if (season) {
-      return span(censusStops(season, data.taxonomyColumns, w.duration)
-        .map((s) => ({ title: s.title, at: s.from })));
+      return span(censusStops().map((s) => ({ title: s.title, at: s.from })));
     }
   }
   if (pinned === "plate") {
@@ -754,10 +753,9 @@ export class Navigator {
     const season = year === null ? null : this.data.byYear.get(year) ?? null;
     const currentTaxonomy = season
       ? year === WINDOW_YEAR
-        ? censusStops(season, this.data.taxonomyColumns,
-            this.schedule.byYear.get(year)?.duration ?? 1)
+        ? censusStops()
           .find((stop) => phase >= stop.from && phase < stop.to)?.taxonomy ?? null
-        : season.active_taxonomy
+        : "ZONE"
       : null;
     const key = currentTaxonomy ?? "machine-saw";
     if (year === this.shownCensusYear && key === this.shownCensusTaxonomy) return;

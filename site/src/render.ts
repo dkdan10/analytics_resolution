@@ -44,7 +44,7 @@ function ramp(p: number, a: number, b: number, c: number, d: number): number {
 }
 
 /** How much of the prelude the court takes to arrive. */
-export const PRELUDE_ENGRAVING = 0.62;
+export const PRELUDE_ENGRAVING = 0.35;
 
 /**
  * The one cut this piece is allowed, given the beat that says what it IS.
@@ -164,7 +164,7 @@ export function renderTo(
    *  byte-identical. */
   candidate: string | null = null,
   /** Viewer-distance profile; near preserves the original material. */
-  display: DisplayProfile = "near",
+  display: DisplayProfile = "room",
 ): void {
   setContextDisplay(ctx, display);
   const st = stateAt(t, schedule);
@@ -211,9 +211,9 @@ export function renderTo(
     // stands a line of its own type above the arc's crown, wholly clear of the
     // engraving, rather than with its tops on it.
     drawSlug(ctx, view, [`${founded} — ${firstCharted ?? ""}`],
-      { x: 0, y: THREE_R + SLUG_VOICE_TENTHS }, ramp(p, 0.14, 0.30, 0.80, 0.97), "voice");
+      { x: 0, y: THREE_R + SLUG_VOICE_TENTHS }, ramp(p, 0.06, 0.2, 0.84, 0.97), "voice");
     drawSlug(ctx, view, ["NO SHOT WAS GIVEN A PLACE"],
-      { x: 0, y: 176 }, ramp(p, 0.44, 0.62, 0.84, 0.99), "voice");
+      { x: 0, y: 176 }, ramp(p, 0.26, 0.42, 0.86, 0.99), "voice");
     // No hand draws here, so none is building ahead of the first season: the
     // prelude does it for the hand about to play. After every draw of this
     // frame, and it takes no context.

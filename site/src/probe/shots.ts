@@ -128,7 +128,7 @@ export async function shotsProbe(env: Env): Promise<void> {
       { ctx, view: makeView(r.width, r.height), dpr },
       resolved.time, env.data, env.schedule, inscriptions, resolved.mode,
       r.talk ?? false, false, completedStackState(parseOps(r.ops ?? null)),
-      r.candidate ?? null, r.display ?? (r.talk ? "room" : "near"),
+      r.candidate ?? null, r.display ?? "room",
     );
     return ctx;
   };
