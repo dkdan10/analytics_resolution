@@ -17,9 +17,11 @@
    paths.
 6. **Data rights.** Bulk NBA data is never committed; derived data is.
 7. **Every stroke stays one traceable record.** No particle systems, no synthesised motion. A
-   stroke's tip may travel the stored chord between two recorded vertices in that segment's
-   recorded duration: every position drawn lies on the record's own polyline, and no time is
-   invented.
+   stroke's tip travels the stored chord between two recorded vertices, so every position drawn
+   lies on the record's own polyline. The one possession and the one game of 2015-16 are laid in
+   their recorded time. The night and the season lay each possession faster or slower than it
+   was played, so that hundreds and then thousands fit their stretch of the loop
+   (`site/src/modes/crowd.ts`), but along the same vertices in the same order.
 
 ## The gate
 
@@ -55,6 +57,7 @@ python3 pipeline/checks/fixtures.py          # the window stage's offset, touch 
 python3 pipeline/checks/check_heroes.py      # the four hero calipers in window.json, checked as geometry (run in CI)
 python3 pipeline/checks/capture_grid.py      # the lines the record files shots on, per season and axis: printed, not gated
 cd site && npm test && npm run build         # the source checks, then the gated build
+cd site && npm run motion -- --assert        # no rendering stands frozen for over 3 s anywhere in the loop (needs `npm run dev` running)
 ```
 
 ## Running the pipeline from the raw archives
@@ -72,13 +75,15 @@ python3 pipeline/paint.py           # THE HAND: the strokes, from one possession
 python3 pipeline/paint.py --reduce
 python3 pipeline/slate.py           # THE SLATE: one night's games, folded
 python3 pipeline/game.py            # THE GAME: one full game, all ten bodies and the ball
+python3 pipeline/crowd.py           # the night and the season: possessions from every tracked game, no identity
+python3 pipeline/crowd.py --reduce  # fold the per-game canvases into what the piece reads
 python3 pipeline/ledger_days.py     # THE LEDGER's calendar: 2015-16's shot descriptions by day (after aggregate.py and game.py)
 python3 pipeline/facts.py           # the residue no dump supplies: cited history + derived schedule
 python3 pipeline/palette.py         # measures THE FIELD's seven hues; the gate FAILS if it never ran
 ```
 
 `acquire.py` mirrors tens of megabytes and unlocks the full gate; the tracking corpus is several
-gigabytes and unlocks the window, paint, slate and game stages. `bloom.py` and `window.py` need
+gigabytes and unlocks the window, paint, slate, game and crowd stages. `bloom.py` and `window.py` need
 one of `py7zr`, `p7zip` or `bsdtar` to read the archives. `window.py` writes one artifact per
 game, so a run resumes where it stopped; leave `--jobs` alone, the stage is bound by memory. The
 pins in `.python-version` and `requirements.txt` are the interpreter and libraries every
@@ -118,4 +123,5 @@ verifies and never publishes. The site serves exactly one list: the `public` col
 `sync-data.mjs` and graded on the real `dist/` by `check-public-data.mjs`. The repository carries
 all of `data/processed/`, served or not, so the pipeline stays reproducible; no raw data is
 tracked. Published by decision: `points/*.bin` whole, `traces.json` with player names, game ids,
-matchups and dates, and anonymised paint scenes with no player, game, event or clock.
+matchups and dates, and anonymised paint scenes and crowd possessions with no player, game,
+event or clock.

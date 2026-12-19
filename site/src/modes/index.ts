@@ -99,7 +99,7 @@ const WINDOW_READS: Record<ModeId, readonly WindowAsset[]> = {
   plate: ["calendar", "game", "crowd"],
   field: ["calendar", "game", "crowd"],
   ledger: ["calendar"],
-  measure: ["calendar", "measures"],
+  measure: ["calendar", "measures", "strokes"],
   hand: ["measures", "strokes", "wash", "game", "crowd"],
   stack: [],
 };

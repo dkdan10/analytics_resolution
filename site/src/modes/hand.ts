@@ -152,6 +152,7 @@ import {
   arrivedThrough, cumulativeByDay, drawActCue, seasonClock,
 } from "./shared";
 import { canvasAt, crowdOf, CROWD_LAYERS, layerLaid, type Crowd } from "./crowd";
+import { spell } from "./players";
 import type { Frame } from "./types";
 import {
   CROWD_SPANS_FROM_ONE,
@@ -426,9 +427,9 @@ export function paintStroke(
     // points survived.
     const v = arcT / 10 / (dt / 25);
     const seg = filament(v, r);
-    // `ink` is ONE_INK's beat-local envelope (default 1 everywhere else): a
-    // lone possession at the conserved flow sat within a hair of the plate's
-    // black. The segment ceiling still caps it.
+    // `ink` multiplies the flow (default 1): a lone possession at the flow
+    // tuned for thousands of strokes sits within a hair of the plate's black,
+    // and a season of them floods. The segment ceiling still caps it.
     // `bore` narrows or widens the filament for a layer whose stroke count
     // is far from the one the bore was chosen on (default 1 everywhere else).
     const rad = seg.rad * bore;
@@ -669,7 +670,7 @@ function captionBand(f: Frame, y: number, lines: number, alpha: number): void {
 }
 
 /**
- * The crowd in the brush. Whole possessions are kept on a cached surface a
+ * The crowd in the ink. Whole possessions are kept on a cached surface a
  * step at a time; the ones still being laid are painted over it each frame,
  * in the same order, so the picture at an instant does not depend on how the
  * instant was reached.
@@ -1169,7 +1170,7 @@ export function drawHandHand(f: Frame): void {
         { from: pos.f0, to: clipUpto }, (u) => gameWetness(ageOf(u)));
     }
 
-    // THE NIGHT AND THE SEASON: the crowd of possessions in the brush, a
+    // THE NIGHT AND THE SEASON: the crowd of possessions in the ink, a
     // night of them and then the season's, each laid over the last. The close
     // takes the paint back off the plate rather than fading it out.
     const wet = remains * (1 - win.wash);
@@ -1185,7 +1186,7 @@ export function drawHandHand(f: Frame): void {
         captionBand(f, 330, 2, remains * said);
         drawSlug(ctx, view, [
           `${cf.night.date} · ${cf.night_canvases} POSSESSIONS FROM ONE NIGHT`,
-          "EVERY PLAYER AND THE BALL IN THE FIVE SECONDS BEFORE A SHOT",
+          `EVERY PLAYER AND THE BALL IN THE ${spell(cf.stroke_seconds)} SECONDS BEFORE A SHOT`,
         ], { x: 0, y: 330 }, remains * said, "voice");
       }
     }

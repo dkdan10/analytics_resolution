@@ -361,8 +361,9 @@ function fmtDuration(seconds: number): string {
 }
 
 /**
- * The doors out of an entry. The overview has one, to the full work; the
- * player has that and one to the overview. A door keeps the display profile
+ * The doors out of an entry. The overview has one to the full work, and one
+ * back to the player that its own branch of `main` opens; the player has
+ * the full work's and one to the overview. A door keeps the display profile
  * when the address named one, so a room setting survives the step through it.
  *
  * The overview words the full work's door as its whole length. The player
@@ -474,7 +475,7 @@ async function main(): Promise<void> {
   // function of the same float and the rail keeps scrubbing it. Pinning one is
   // the presenter's affordance, not the gallery's.
   //
-  // AND ONE OF THE SEVEN IDS MAY NOT BE PINNED WITHOUT A RAIL. `?mode=` used to
+  // AND ONE OF THE SIX IDS MAY NOT BE PINNED WITHOUT A RAIL. `?mode=` used to
   // be honoured anywhere, which was harmless while every id named a hand that
   // draws the whole record. THE STACK opens on bare stone and is driven entirely
   // from the rail and the keyboard, neither of which exists on a wall machine —
@@ -692,7 +693,7 @@ async function main(): Promise<void> {
         // so the gallery behaviour is always one click away. Same function the
         // H key calls.
         cycleMode,
-        // The direct choice: the seven hands as
+        // The direct choice: the six hands as
         // one press each, beside the cycle the muscle memory keeps. Null
         // releases the pin back to the rotation.
         pinMode: (id) => {
@@ -813,11 +814,8 @@ async function main(): Promise<void> {
       // too: these play the piece in its own order, where the season after
       // this one is the one drawn next unless a presenter or a visitor
       // jumps. On a rail route the hand pinned at this frame names the
-      // window's files, as of this frame. The overview draws its chapters from
-      // across the record and asks for nothing ahead; its intro draws the
-      // prelude, though, so renderTo still builds the first season's layer and
-      // order there, which no overview frame reads: a cost of time and of no
-      // pixel.
+      // window's files, as of this frame. The overview meets its seasons out of
+      // the loop's rhythm and asks for them itself (`askOverviewAhead`).
       askAhead(t, data, schedule, modeOverride);
       nav?.update(t);
       player?.update(t);

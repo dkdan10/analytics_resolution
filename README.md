@@ -119,7 +119,8 @@ anyone outside could re-derive a tracking number closed when the public optical 
 
 ```
 pipeline/          acquisition, aggregation, the gate and its defect catalogue, the tracking
-                   window, the paint, the slate, the game, the cited facts, the palette measurement
+                   window, the paint, the slate, the game, the crowd of possessions, the cited
+                   facts, the palette measurement
 data/processed/    committed derived JSON summaries and fixed-width binaries
 site/              the renderer: Vite + TypeScript, Canvas 2D, one requestAnimationFrame loop
 docs/              presenter notes, verification notes, the generated scalar disclosure

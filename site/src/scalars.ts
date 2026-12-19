@@ -536,21 +536,6 @@ export const SCALARS = {
     material: true,
     controls: "how much of DRIP reaches opacity rather than width when ink is split between the two.",
   },
-  ONE_INK: {
-    class: "authored",
-    value: 3,
-    material: true,
-    controls:
-      "ink multiplier on THE HAND's possession clip through the ONE beat, fading " +
-      "out across the game phase as the walk re-lays the same records. DRIP is " +
-      "tuned for thousands of strokes and a LONE possession at that flow sits " +
-      "within ~20/255 of the plate's black (measured: the beat's argument " +
-      "was not on screen). This KNOWINGLY bends the one-conserved-DRIP rule for " +
-      "exactly one beat, and says so here; the capped segment ceiling still " +
-      "applies above it. Where the walk has re-laid a possession stroke the " +
-      "lift stays on it while it is wet and dries away with it over " +
-      "GAME_WET_SECONDS, so the re-laying does not drop it in one frame.",
-  },
   BEAD_CAP: {
     class: "authored",
     value: 24,
@@ -721,44 +706,6 @@ export const SCALARS = {
       "half-length of the serif at each end of a caliper, in pixels. The serifs " +
       "are what make the segment read as a measurement rather than as a line.",
   },
-  CALIPER_SERIF_FLOOD: {
-    class: "authored",
-    value: 1.8,
-    material: true,
-    controls: "the same serif during the flood, where 150 calipers are on the plate at once.",
-  },
-  CALIPER_SERIF_CLOSE: {
-    class: "authored",
-    value: 2.2,
-    material: true,
-    controls: "the serif over the closing beat, as the calipers come back off the floor.",
-  },
-  DEFENDER_RING_R: {
-    class: "authored",
-    value: 9,
-    material: true,
-    controls:
-      "the defender's ring, in court tenths — open and never filled, because the " +
-      "feed gave the ball a third dimension and the players none.",
-  },
-  HERO_ALPHA: {
-    class: "authored",
-    value: 0.85,
-    material: true,
-    controls: "the opening beat's caliper strength, where one shot is being watched.",
-  },
-  HERO_RING_ALPHA: {
-    class: "authored",
-    value: 0.7,
-    material: true,
-    controls: "the defender ring's strength against its caliper.",
-  },
-  HERO_PATH_ALPHA: {
-    class: "authored",
-    value: 0.16,
-    material: true,
-    controls: "the ground the defender has already covered, faint enough that the closing reads as the subject.",
-  },
   FLOOD_ALPHA_BASE: {
     class: "authored",
     value: 0.1,
@@ -773,12 +720,6 @@ export const SCALARS = {
     material: true,
     controls: "the extra strength of the newest caliper at the flood's edge.",
   },
-  CLOSE_ALPHA: {
-    class: "authored",
-    value: 0.25,
-    material: true,
-    controls: "the calipers' strength over the closing beat, as the plate is emptied.",
-  },
   // THE INSTANT's scalars (INSTANT_LINE_ALPHA, INSTANT_CUT_ALPHA,
   // INSTANT_BAND_HALF_W, BUCKET_NAME_TENTHS, BUCKET_LABEL_ALPHA, HERO_TAIL)
   // left the register with the beat they controlled, which the crescendo cut
@@ -790,12 +731,6 @@ export const SCALARS = {
   // beside a mark, not the mark. The rest of the piece's typography is
   // composition and stays outside pass 3 unless its file is listed in
   // check-numbers.mjs's MARK_LAYERS.
-  FIGURE_SUB_ALPHA: {
-    class: "authored",
-    value: 0.55,
-    material: false,
-    controls: "the small caption under a struck figure, against the figure itself.",
-  },
   NAMES_ONLY_ALPHA: {
     class: "authored",
     value: 0.5,
@@ -1064,55 +999,6 @@ export const SCALARS = {
       "the direction specifies, and this only stops a degenerate case: the " +
       "smallest member of any season's ninety-per-cent set measures 4.89 tenths, " +
       "just above it.",
-  },
-  WORD_CLEAR_PAD: {
-    class: "authored",
-    value: 0.22,
-    material: true,
-    controls:
-      "cap heights of clear floor a struck word demands around itself before " +
-      "another may be laid. The collision test is done in POLAR terms because " +
-      "the words are laid tangent to the hoop, so this pads a radial gap and an " +
-      "angular one at once.",
-  },
-  ROTATE_STEP_RAD: {
-    class: "authored",
-    value: 0.11,
-    material: true,
-    controls:
-      "the bearing step a word is moved by when it collides. BEARING IS THE ONLY " +
-      "FREE VARIABLE: distance from the basket is the quantity this entire piece " +
-      "is about and is never perturbed, and the disclosure line on the plate says " +
-      "so. Smaller steps find more room and cost more tries.",
-  },
-  ROTATE_MAX_RAD: {
-    class: "authored",
-    value: 1.5708,
-    material: true,
-    controls:
-      "how far around its own radius a word may be moved before the plate gives " +
-      "up and does not strike it at all. A quarter turn: past that the word is " +
-      "describing a different part of the floor from the one the record put it " +
-      "in. What it refuses is counted in the footer rather than hidden.",
-  },
-  SIXFOLD_SECONDS: {
-    class: "authored",
-    value: 2.2,
-    material: false,
-    controls:
-      "how long ALL SIX taxonomies are struck at once at a season's opening " +
-      "before five withdraw. It is the 31-to-75 growth made a single perceivable " +
-      "event that recurs thirty times, and it is the only pacing scalar this " +
-      "hand adds.",
-  },
-  SIXFOLD_ALPHA: {
-    class: "authored",
-    value: 0.3,
-    material: true,
-    controls:
-      "how strongly the other five are struck during that moment. Low enough " +
-      "that the floor reads as covered rather than as legible - the point is the " +
-      "DENSITY of six overlapping vocabularies, not any one of them.",
   },
   FILING_TICK_TENTHS: {
     class: "authored",
@@ -1449,7 +1335,7 @@ export const SCALARS = {
       "GAME_DRIED, in seconds on the screen. One value for the hand and the " +
       "plate, and the same time for everything that dries with a stroke: the " +
       "pass beads and shot anchors on both, each from the instant the clock " +
-      "reached it, and on THE HAND the lift ONE_INK gave the possession. " +
+      "reached it. " +
       "The fall is a straight line, and the age it is measured on runs " +
       "from the instant the eased game clock passed the stroke's last " +
       "recorded frame, found through that clock's own inverse - so a stroke " +
@@ -1459,16 +1345,6 @@ export const SCALARS = {
       "stoppage in the feed reads as a held glow; shorter and a stroke that " +
       "is laid inside one display frame is a flash, and the wet edge cannot " +
       "be followed.",
-  },
-  WET_STROKES: {
-    class: "authored",
-    value: 6,
-    material: true,
-    controls:
-      "how many further strokes arrive while a season stroke in THE HAND is " +
-      "drawn from end to end: its head travels the stroke's own recorded time " +
-      "over that interval. At one each stroke is whole almost as it appears; " +
-      "larger values leave more strokes part-drawn at the season's edge.",
   },
   PLATE_WINDOW_FIELD_DIM: {
     class: "authored",
@@ -1545,7 +1421,6 @@ export const RESIDENCE_TONE_K: number = SCALARS.RESIDENCE_TONE_K.value;
 export const RESIDENCE_ALPHA: number = SCALARS.RESIDENCE_ALPHA.value;
 export const WINDOW_WET_GAIN: number = SCALARS.WINDOW_WET_GAIN.value;
 export const WINDOW_WET_DAYS: number = SCALARS.WINDOW_WET_DAYS.value;
-export const ONE_INK: number = SCALARS.ONE_INK.value;
 
 export const RIM_FT: number = SCALARS.RIM_FT.value;
 export const TRACE_LIT_FLOOR: number = SCALARS.TRACE_LIT_FLOOR.value;
@@ -1600,16 +1475,8 @@ export const KEPT_OVER_PAINT: number = SCALARS.KEPT_OVER_PAINT.value;
 export const SPLOTCH_VISIBLE: number = SCALARS.SPLOTCH_VISIBLE.value;
 
 export const CALIPER_SERIF: number = SCALARS.CALIPER_SERIF.value;
-export const CALIPER_SERIF_FLOOD: number = SCALARS.CALIPER_SERIF_FLOOD.value;
-export const CALIPER_SERIF_CLOSE: number = SCALARS.CALIPER_SERIF_CLOSE.value;
-export const DEFENDER_RING_R: number = SCALARS.DEFENDER_RING_R.value;
-export const HERO_ALPHA: number = SCALARS.HERO_ALPHA.value;
-export const HERO_RING_ALPHA: number = SCALARS.HERO_RING_ALPHA.value;
-export const HERO_PATH_ALPHA: number = SCALARS.HERO_PATH_ALPHA.value;
 export const FLOOD_ALPHA_BASE: number = SCALARS.FLOOD_ALPHA_BASE.value;
 export const FLOOD_ALPHA_FRESH: number = SCALARS.FLOOD_ALPHA_FRESH.value;
-export const CLOSE_ALPHA: number = SCALARS.CLOSE_ALPHA.value;
-export const FIGURE_SUB_ALPHA: number = SCALARS.FIGURE_SUB_ALPHA.value;
 export const NAMES_ONLY_ALPHA: number = SCALARS.NAMES_ONLY_ALPHA.value;
 export const SCATTER_TENTHS: number = SCALARS.SCATTER_TENTHS.value;
 export const SCATTER_MIN_PX: number = SCALARS.SCATTER_MIN_PX.value;
@@ -1632,11 +1499,6 @@ export const LEAGUE_VALUE_ALPHA: number = SCALARS.LEAGUE_VALUE_ALPHA.value;
 export const LEAGUE_ARRIVAL_K: number = SCALARS.LEAGUE_ARRIVAL_K.value;
 export const STRIKE_MAX_TENTHS: number = SCALARS.STRIKE_MAX_TENTHS.value;
 export const STRIKE_FLOOR_TENTHS: number = SCALARS.STRIKE_FLOOR_TENTHS.value;
-export const WORD_CLEAR_PAD: number = SCALARS.WORD_CLEAR_PAD.value;
-export const ROTATE_STEP_RAD: number = SCALARS.ROTATE_STEP_RAD.value;
-export const ROTATE_MAX_RAD: number = SCALARS.ROTATE_MAX_RAD.value;
-export const SIXFOLD_SECONDS: number = SCALARS.SIXFOLD_SECONDS.value;
-export const SIXFOLD_ALPHA: number = SCALARS.SIXFOLD_ALPHA.value;
 export const FILING_TICK_TENTHS: number = SCALARS.FILING_TICK_TENTHS.value;
 export const FILING_TICK_ALPHA: number = SCALARS.FILING_TICK_ALPHA.value;
 export const FILING_TICK_WEIGHT: number = SCALARS.FILING_TICK_WEIGHT.value;
@@ -1675,7 +1537,6 @@ export const WASH_ALPHA: number = SCALARS.WASH_ALPHA.value;
 export const GAME_CLOCK_K: number = SCALARS.GAME_CLOCK_K.value;
 export const GAME_DRIED: number = SCALARS.GAME_DRIED.value;
 export const GAME_WET_SECONDS: number = SCALARS.GAME_WET_SECONDS.value;
-export const WET_STROKES: number = SCALARS.WET_STROKES.value;
 export const PLATE_WINDOW_FIELD_DIM: number = SCALARS.PLATE_WINDOW_FIELD_DIM.value;
 export const FIELD_INSCRIPTION_ALPHA: number = SCALARS.FIELD_INSCRIPTION_ALPHA.value;
 export const HAND_NIGHT_GROUND_ALPHA: number = SCALARS.HAND_NIGHT_GROUND_ALPHA.value;

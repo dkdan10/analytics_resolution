@@ -88,7 +88,7 @@ export function overviewChapters(schedule: Schedule): readonly OverviewChapter[]
     },
     // The season of them, in paint, at three times the loop's rate.
     {
-      id: "season", mode: "hand", words: "THE WHOLE TRACKED SEASON", seconds: 16,
+      id: "season", mode: "hand", words: "THE TRACKED SEASON, POSSESSION ON POSSESSION", seconds: 16,
       play: { from: inWindow(CROWD_SPANS.seasonFrom - 2), to: inWindow(CROWD_SPANS.seasonFrom + 46) },
     },
     // The same season as the record words it, with the count beside it.
@@ -102,8 +102,11 @@ export function overviewChapters(schedule: Schedule): readonly OverviewChapter[]
       seasons: segs.slice(w + 1),
     },
   );
-  resolved.set(schedule, out);
-  return out;
+  // A time-lapse with no season to show (a record that ends at 2015-16) has
+  // no frame to give and takes no time.
+  const shown = out.filter((c) => c.play || (c.seasons?.length ?? 0) > 0);
+  resolved.set(schedule, shown);
+  return shown;
 }
 
 /** The overview's length: the intro, the chapters and the coda. */

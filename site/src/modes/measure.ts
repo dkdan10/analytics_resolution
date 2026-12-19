@@ -679,7 +679,7 @@ function beatOne(f: Frame, w: WindowFile, k: number, m: Measures | null,
     "SOLID: THE TEAM WITH THE BALL · OPEN: THE TEAM DEFENDING",
   ], { x: 0, y: CAPTION_Y }, a * 0.7 * (1 - told), "voice");
   drawSlug(ctx, view, [
-    "THE NBA FILES EVERY SHOT UNDER ONE OF FOUR NAMES",
+    `THE NBA FILES EVERY SHOT UNDER ONE OF ${spell(w.contest.buckets.length)} NAMES`,
     "BY HOW FAR THE NEAREST DEFENDER STOOD",
   ], { x: 0, y: CAPTION_Y }, a * 0.7 * told, "voice");
 }

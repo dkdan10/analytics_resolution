@@ -61,7 +61,7 @@ export interface Transport {
   citation(): string;
   /** Step to the next hand, pinning it; wraps back to letting the loop rotate. */
   cycleMode(): void;
-  /** Pin one hand directly, or null to release to the rotation: seven direct
+  /** Pin one hand directly, or null to release to the rotation: six direct
    *  choices beside the cycle. */
   pinMode(id: ModeId | null): void;
   /** THE STACK's operation mask, and whether the panel that drives it applies. */
@@ -415,7 +415,7 @@ export class Navigator {
     this.handEl = handBtn;
     head.append(handBtn);
 
-    // The direct choice: the seven hands, one
+    // The direct choice: the six hands, one
     // press each, beside the cycle the muscle memory keeps. Pressing the
     // pinned one releases it back to the rotation.
     const hands = document.createElement("div");

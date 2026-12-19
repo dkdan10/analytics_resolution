@@ -25,7 +25,7 @@ instant to look at, and in which rendering.
   returns to the player.
 - `?talk` opens the full work with the presenter rail, paused; add `&autoplay=1` to start it
   moving. `?nav` adds the rail to an autoplaying full view.
-- `?display=near|room` selects legibility for viewer distance. Talk mode defaults to `room`.
+- `?display=near|room` selects legibility for viewer distance. Every entry defaults to `room`.
 
 ## Direct addresses
 
@@ -41,9 +41,10 @@ Five renderings draw the same record. The full work gives each of them one whole
 loop, in the order below.
 
 In the player the panel's first group is the choice of rendering, and one of the five is always
-held. Only a name changes the rendering, at the same instant (from the prelude, at the first
-season). Scrubbing, stepping, the arrows and `home`/`end` move through time and never change
-how it is drawn. The scrub is one loop: 2015-16 is the marked stretch, the first and last seasons
+held. Only choosing a rendering changes it, at the same instant (from the prelude, at the first
+season): by its name, by `h` for the next one, or by the arrow keys while the names have
+keyboard focus. Scrubbing, stepping, the arrows elsewhere and `home`/`end` move through time
+and never change how it is drawn. The scrub is one loop: 2015-16 is the marked stretch, the first and last seasons
 are at its ends, and the time and season under the pointer show while it hovers or drags.
 
 - **the plate**: the evidence, every filed coordinate as a mark;
@@ -73,7 +74,8 @@ In the player:
 | `,` `.` | previous / next stop of the rendering on screen |
 | `home` `end` | the start / end of the loop |
 | `h` | hold the next rendering at the same instant; from the prelude, at the first season |
-| `escape` | from `?experience=full` or `?experience=overview`, back to the player |
+
+In `?experience=full` and `?experience=overview`, `escape` goes back to the player.
 
 With `?talk` or `?nav`:
 

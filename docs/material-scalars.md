@@ -4,7 +4,7 @@
 
 Grain is a measurement, not a mood: what varies in a mark from era to era comes from a measured property of that era's record. The constants that turn a measurement into a mark — its radius, stroke width, opacity, colour, bead count, pooling, falloff or tone — are listed here as `site/src/scalars.ts` declares them, each with what it controls. The page lists what the register declares; nothing checks that it is every constant a renderer uses.
 
-**145 scalars**, 108 of them material: 2 measured, 3 geometry, 140 authored.
+**130 scalars**, 95 of them material: 2 measured, 3 geometry, 125 authored.
 
 ## measured
 
@@ -116,8 +116,6 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
   opacity ceiling on one filament segment, so the slowest bodies cannot go fully opaque.
 - **FILAMENT_ALPHA_K** — **0.5**  
   how much of DRIP reaches opacity rather than width when ink is split between the two.
-- **ONE_INK** — **3**  
-  ink multiplier on THE HAND's possession clip through the ONE beat, fading out across the game phase as the walk re-lays the same records. DRIP is tuned for thousands of strokes and a LONE possession at that flow sits within ~20/255 of the plate's black (measured: the beat's argument was not on screen). This KNOWINGLY bends the one-conserved-DRIP rule for exactly one beat, and says so here; the capped segment ceiling still applies above it. Where the walk has re-laid a possession stroke the lift stays on it while it is wet and dries away with it over GAME_WET_SECONDS, so the re-laying does not drop it in one frame.
 - **BEAD_CAP** — **24**  
   the most beads one broken segment may lay. A bound on work, not on physics: past it the beads are closer than a pixel anyway.
 - **POOL_EXCESS_K** — **0.5**  
@@ -152,26 +150,10 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
   below this opacity a splotch is skipped — it would deposit less than one 8-bit level.
 - **CALIPER_SERIF** — **3.2**  
   half-length of the serif at each end of a caliper, in pixels. The serifs are what make the segment read as a measurement rather than as a line.
-- **CALIPER_SERIF_FLOOD** — **1.8**  
-  the same serif during the flood, where 150 calipers are on the plate at once.
-- **CALIPER_SERIF_CLOSE** — **2.2**  
-  the serif over the closing beat, as the calipers come back off the floor.
-- **DEFENDER_RING_R** — **9**  
-  the defender's ring, in court tenths — open and never filled, because the feed gave the ball a third dimension and the players none.
-- **HERO_ALPHA** — **0.85**  
-  the opening beat's caliper strength, where one shot is being watched.
-- **HERO_RING_ALPHA** — **0.7**  
-  the defender ring's strength against its caliper.
-- **HERO_PATH_ALPHA** — **0.16**  
-  the ground the defender has already covered, faint enough that the closing reads as the subject.
 - **FLOOD_ALPHA_BASE** — **0.1**  
   the strength of an accumulated caliper behind the flood's leading edge — low enough that the eye follows the writing rather than swimming in the tangle.
 - **FLOOD_ALPHA_FRESH** — **0.42**  
   the extra strength of the newest caliper at the flood's edge.
-- **CLOSE_ALPHA** — **0.25**  
-  the calipers' strength over the closing beat, as the plate is emptied.
-- **FIGURE_SUB_ALPHA** — **0.55** *(not material)*  
-  the small caption under a struck figure, against the figure itself.
 - **NAMES_ONLY_ALPHA** — **0.5** *(not material)*  
   Act II's four category names, struck with no figures beside them - the league has begun publishing the measure and nobody outside can make it.
 - **SCATTER_TENTHS** — **4.75** *(not material)*  
@@ -224,16 +206,6 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
   the cap height, in court tenths, a category holding ONE HUNDRED PER CENT of a season would be struck at. Every word is this times the square root of its own share, so the word's AREA is proportional to the shots it names - the law drawPin already obeys. Raise it and the biggest categories run off the floor; lower it and the filing stops being monumental and goes back to being a list.
 - **STRIKE_FLOOR_TENTHS** — **4.75**  
   the smallest a struck word may be. A category whose share would draw it under this is a tick and a number in the footer instead. DELIBERATELY THE SAME VALUE AS SCATTER_TENTHS, which is the rule rather than a coincidence: a struck category is never smaller than a label on a single datapoint, because below that it has stopped being a monument and become THE LEDGER's grain. AT THIS VALUE IT BINDS ON NOTHING, and that is a deliberate decision, taken against a measurement. It was first set high enough to keep only the three or four largest words - which cost DESCRIPTION most of its vocabulary while the five fixed taxonomies lost nothing - and the decision was to have the whole named set on the floor and accept the smaller type. So `vocabulary.covering_90pct` is what decides the count again, exactly as the direction specifies, and this only stops a degenerate case: the smallest member of any season's ninety-per-cent set measures 4.89 tenths, just above it.
-- **WORD_CLEAR_PAD** — **0.22**  
-  cap heights of clear floor a struck word demands around itself before another may be laid. The collision test is done in POLAR terms because the words are laid tangent to the hoop, so this pads a radial gap and an angular one at once.
-- **ROTATE_STEP_RAD** — **0.11**  
-  the bearing step a word is moved by when it collides. BEARING IS THE ONLY FREE VARIABLE: distance from the basket is the quantity this entire piece is about and is never perturbed, and the disclosure line on the plate says so. Smaller steps find more room and cost more tries.
-- **ROTATE_MAX_RAD** — **1.5708**  
-  how far around its own radius a word may be moved before the plate gives up and does not strike it at all. A quarter turn: past that the word is describing a different part of the floor from the one the record put it in. What it refuses is counted in the footer rather than hidden.
-- **SIXFOLD_SECONDS** — **2.2** *(not material)*  
-  how long ALL SIX taxonomies are struck at once at a season's opening before five withdraw. It is the 31-to-75 growth made a single perceivable event that recurs thirty times, and it is the only pacing scalar this hand adds.
-- **SIXFOLD_ALPHA** — **0.3**  
-  how strongly the other five are struck during that moment. Low enough that the floor reads as covered rather than as legible - the point is the DENSITY of six overlapping vocabularies, not any one of them.
 - **FILING_TICK_TENTHS** — **9**  
   the arm length of the incised cross struck at EVERY category's place, named or not. The tick count is the taxonomy's whole size, so five constellations never change their count across thirty seasons while the sixth breeds - the growth seen rather than read.
 - **FILING_TICK_ALPHA** — **0.3**  
@@ -297,9 +269,7 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
 - **GAME_DRIED** — **0.12**  
   how far a game stroke dims once the wet edge has passed it — the drying, distinct from the wash beneath. 1 leaves the whole game as bright as its newest gesture and the eye loses the edge; too low and the game exists only at its leading seconds. The first value tried was 0.45, and the first frames falsified it: a whole game's strokes at that ink saturate into a solid zone-coloured poster that buries the filed record beneath — the value here is the measured correction.
 - **GAME_WET_SECONDS** — **0.4**  
-  how long a finished game stroke takes to dry from full ink to GAME_DRIED, in seconds on the screen. One value for the hand and the plate, and the same time for everything that dries with a stroke: the pass beads and shot anchors on both, each from the instant the clock reached it, and on THE HAND the lift ONE_INK gave the possession. The fall is a straight line, and the age it is measured on runs from the instant the eased game clock passed the stroke's last recorded frame, found through that clock's own inverse - so a stroke dries over the same time on screen whether the clock is crawling or racing through the feed. Longer and more of the game is bright at once, toward the saturated poster GAME_DRIED exists to prevent, and a stoppage in the feed reads as a held glow; shorter and a stroke that is laid inside one display frame is a flash, and the wet edge cannot be followed.
-- **WET_STROKES** — **6**  
-  how many further strokes arrive while a season stroke in THE HAND is drawn from end to end: its head travels the stroke's own recorded time over that interval. At one each stroke is whole almost as it appears; larger values leave more strokes part-drawn at the season's edge.
+  how long a finished game stroke takes to dry from full ink to GAME_DRIED, in seconds on the screen. One value for the hand and the plate, and the same time for everything that dries with a stroke: the pass beads and shot anchors on both, each from the instant the clock reached it. The fall is a straight line, and the age it is measured on runs from the instant the eased game clock passed the stroke's last recorded frame, found through that clock's own inverse - so a stroke dries over the same time on screen whether the clock is crawling or racing through the feed. Longer and more of the game is bright at once, toward the saturated poster GAME_DRIED exists to prevent, and a stoppage in the feed reads as a held glow; shorter and a stroke that is laid inside one display frame is a flash, and the wet edge cannot be followed.
 - **PLATE_WINDOW_FIELD_DIM** — **0.55**  
   how much of the season's filed field the plate takes down while the window's game is drawn over it. At nothing the tracked strokes are laid on a field at full brightness and the two records cannot be told apart; at one the field is gone and the game floats on bare stone.
 - **FIELD_INSCRIPTION_ALPHA** — **0.8**  

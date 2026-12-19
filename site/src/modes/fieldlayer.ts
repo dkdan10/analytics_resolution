@@ -36,8 +36,9 @@ export interface FieldOpts {
   /** The outgoing season's dim, where it leaves at a different depth from the
    *  one the arriving season comes in at. The arriving season's, unless said. */
   previousDim?: number;
-  /** THE CENSUS draws no outgoing season: a field still holding the previous
-   *  season's shots would contradict a tally counting only this one. */
+  /** False draws no outgoing season under the arriving one. Every rendering
+   *  leaves it on today; THE CENSUS, since merged into THE LEDGER, turned it
+   *  off. */
   withPrevious?: boolean;
   /** THE RESIDENCE — the window's ball-occupancy under-layer, Act III only.
    *  Carried by THE PLATE and THE FIELD alone: the text hands dim the field to
@@ -51,12 +52,7 @@ export interface FieldOpts {
    *  THE FIELD by design, and also in LEDGER and MEASURE:
    *  they share the plate's bone reveal surface (same cache key), and the
    *  measured budget said yes — no new surfaces, every probed frame inside
-   *  budget. THE CENSUS stays on stage A BY MEASUREMENT: with the reveal it
-   *  showed a deterministic over-budget stall on the frame after the first
-   *  mid-season step crossing at after-the-cut, an order of magnitude past
-   *  the same crossing in every other hand (mechanism unattributed; the
-   *  perf probe measures it) — so the hand that
-   *  already documents its own withPrevious exception keeps one more. THE
+   *  budget. THE
    *  STACK's locate base is deliberately left on stage A — a talk-mode
    *  instrument, outside the reveal's chosen scope. Recession keeps A's
    *  develop-out in every hand, by design. In the window season this
@@ -388,9 +384,8 @@ export function drawSeasonField(f: Frame, opts: FieldOpts): void {
   const grain = grainProfileFor(season.resolution.regime);
   const pts = data.points(year);
   // THE WINDOW FOLD: the window season's base accumulates on its own measured
-  // calendar wherever the reveal is on and the calendar shipped. CENSUS (no
-  // reveal, stage A by measurement) and STACK (talk instrument) keep the
-  // shared arrival envelope — the two documented exceptions (FieldOpts.reveal).
+  // calendar wherever the reveal is on and the calendar shipped. STACK (a
+  // talk instrument) keeps the shared arrival envelope (FieldOpts.reveal).
   const dayPts = reveal && st.act === 3 && season.points_by_day ? data.pointsByDay(year) : null;
   const clock = dayPts ? windowBaseClock(st.phase, season) : null;
   const seedDay = data.slateFile?.day ?? -1;
@@ -440,7 +435,7 @@ export function drawSeasonField(f: Frame, opts: FieldOpts): void {
  *
  * `null` when the season refuses nothing, which is 2010-11 through 2013-14 and
  * only those. Everything downstream — the bake's skip, the pin's centre, THE
- * LEDGER's caption, THE CENSUS's tally — reads this one derivation, so a shot
+ * LEDGER's caption and table — reads this one derivation, so a shot
  * cannot be the pin's in one hand and the floor's in another.
  */
 export function pinCoordOf(season: Season): [number, number] | null {

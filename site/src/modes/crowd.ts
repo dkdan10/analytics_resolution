@@ -36,11 +36,6 @@ export interface Crowd {
 
 const built = new WeakMap<object, Crowd>();
 
-export function clearCrowdCaches(): void {
-  // A WeakMap keyed by the decoded asset holds nothing a frame depends on
-  // beyond that asset, so there is nothing to empty: rebuilt, it is equal.
-}
-
 /** The feed's rate, frames a second. Every stroke table in the piece shares it. */
 const HZ = 25;
 
@@ -182,76 +177,4 @@ export type CrowdLayer = (typeof CROWD_LAYERS)[number];
 
 export function layerLaid(c: Crowd, layer: CrowdLayer, spans: CrowdSpans, sec: number): Laid {
   return layer === "night" ? nightLaid(c, spans, sec) : seasonLaid(c, spans, sec);
-}
-
-/**
- * Every segment of the crowd that is finished between two instants, in the
- * order it was laid: the night's, then the season's. A segment is the span
- * between two stored vertices of one path, and it counts as finished at the
- * instant its path's head reaches its far vertex.
- *
- * This is what lets a rendering keep the crowd on one surface that only ever
- * has segments added to it: the surface at a step of time is the surface at
- * the step before plus exactly these.
- */
-export function segmentsBetween(
-  c: Crowd, spans: CrowdSpans, secA: number, secB: number,
-  each: (stroke: number, segment: number) => void,
-): void {
-  for (const layer of CROWD_LAYERS) {
-    const a = layerLaid(c, layer, spans, secA);
-    const b = layerLaid(c, layer, spans, secB);
-    for (let j = a.done; j < b.started; j++) {
-      const f0 = a.frames(j) / c.frames;
-      const f1 = b.frames(j) / c.frames;
-      if (!(f1 > f0)) continue;
-      const cv = canvasAt(c, layer, j);
-      for (let i = c.first[cv]!; i < c.first[cv]! + c.count[cv]!; i++) {
-        const first = c.s.first[i]!;
-        const n = c.s.count[i]!;
-        let total = 0;
-        for (let k = 1; k < n; k++) total += c.s.dt[first + k]!;
-        const from = f0 * total;
-        const to = f1 >= 1 ? Infinity : f1 * total;
-        let cum = 0;
-        for (let k = 1; k < n; k++) {
-          cum += c.s.dt[first + k]!;
-          if (cum > from && cum <= to) each(i, k);
-        }
-      }
-    }
-  }
-}
-
-/**
- * The segment each part-laid path is in the middle of at `sec`, and how far
- * along it the head stands: the wet tips of the crowd.
- */
-export function tipsAt(
-  c: Crowd, spans: CrowdSpans, sec: number,
-  each: (stroke: number, segment: number, part: number) => void,
-): void {
-  for (const layer of CROWD_LAYERS) {
-    const laid = layerLaid(c, layer, spans, sec);
-    for (const { at, frames } of laid.live) {
-      const cv = canvasAt(c, layer, at);
-      const f = frames / c.frames;
-      for (let i = c.first[cv]!; i < c.first[cv]! + c.count[cv]!; i++) {
-        const first = c.s.first[i]!;
-        const n = c.s.count[i]!;
-        let total = 0;
-        for (let k = 1; k < n; k++) total += c.s.dt[first + k]!;
-        const head = f * total;
-        let cum = 0;
-        for (let k = 1; k < n; k++) {
-          const d = c.s.dt[first + k]!;
-          if (cum + d > head) {
-            if (d > 0 && head > cum) each(i, k, (head - cum) / d);
-            break;
-          }
-          cum += d;
-        }
-      }
-    }
-  }
 }
