@@ -2,7 +2,6 @@
 
 import type { WindowAsset } from "../data";
 import type { Schedule } from "../timeline";
-import { tourDip, tourPass, tourPlace } from "../tour";
 import { drawFieldHand } from "./field";
 import { drawHandHand } from "./hand";
 import { drawLedgerHand } from "./ledger";
@@ -27,23 +26,21 @@ const HANDS: Record<ModeId, Hand> = {
  * The order of the renderings: evidence, then the league's colours, then its
  * words and their count, then the one measure anyone outside could ever make,
  * and last the paint, which is the only one that draws what the record did
- * not keep. The player lists them in this order, and `tour.ts` counts its
- * places along it.
+ * not keep. Each pass of the loop is one of them, in this order, and the
+ * player lists them in this order.
  *
  * THE STACK is in `MODE_IDS` because a presenter can pin it. It is not here
- * because the tour may not arrive at it: it opens on bare stone by design,
- * and with no rail and no keyboard it would never leave it.
+ * because no pass may arrive at it: it opens on bare stone by design, and
+ * with no rail and no keyboard it would never leave it.
  */
 const ROTATION: ModeId[] = ["plate", "field", "ledger", "measure", "hand"];
-/** The full work is as many passes of the loop as there are renderings: each
- *  pass moves between all of them (`tour.ts`), and that many passes show every
- *  stretch of the loop in every one. */
+/** The full work is one pass of the loop per rendering, in this order: each
+ *  pass draws every season, first to last, in one of them. */
 export const ROTATION_PASSES = ROTATION.length;
-/** The pass in which this rendering draws the stretch of the loop that holds
- *  loop-local second `local`; negative for THE STACK, which no pass draws. */
-export function passOfMode(id: ModeId, local: number, schedule: Schedule): number {
-  const place = ROTATION.indexOf(id);
-  return place < 0 ? -1 : tourPass(place, local, schedule, ROTATION.length);
+/** The pass that draws this rendering; negative for THE STACK, which no pass
+ *  draws. */
+export function passOfMode(id: ModeId): number {
+  return ROTATION.indexOf(id);
 }
 /** The rotation's order, as a copy: a caller cannot reorder the loop. */
 export function rotationModes(): readonly ModeId[] {
@@ -62,32 +59,15 @@ export function isGalleryMode(id: ModeId): boolean {
 /**
  * The rendering for a given moment.
  *
- * With no override, the loop is a tour: each stretch of it is drawn by a
- * different rendering, and each pass moves every stretch on to the next one
- * (`tour.ts`). A visitor who stays one pass sees all of them; one who stays
- * longer sees the same seasons drawn another way, and learns that none of
- * them is the record. Because it is derived from `t` rather than held,
- * seeking and scrubbing keep working untouched.
+ * With no override, each pass of the loop draws the whole record in one
+ * rendering, and the next pass in the next: a visitor who stays one pass sees
+ * one, one who stays longer sees the same seasons drawn another way, and
+ * learns that none of them is the record. Because it is derived from `t`
+ * rather than held, seeking and scrubbing keep working untouched.
  */
 export function modeAt(t: number, schedule: Schedule, override: ModeId | null): ModeId {
   if (override) return override;
-  return ROTATION[tourPlace(t, schedule, ROTATION.length)]!;
-}
-
-/** How much of the picture stands at `t`: it dips to the bare court where the
- *  tour changes rendering. A pinned rendering never changes, so never dips. */
-export function tourDipAt(t: number, schedule: Schedule, override: ModeId | null): number {
-  return override ? 1 : tourDip(t, schedule, ROTATION.length);
-}
-
-/** The rendering that will draw `year` in the pass `t` is in. */
-export function modeForYear(
-  t: number, year: number, schedule: Schedule, override: ModeId | null,
-): ModeId {
-  const seg = schedule.byYear.get(year);
-  if (!seg) return modeAt(t, schedule, override);
-  const pass = Math.floor(Math.max(0, t) / schedule.duration);
-  return modeAt(pass * schedule.duration + seg.start + seg.duration / 2, schedule, override);
+  return ROTATION[Math.floor(Math.max(0, t) / schedule.duration) % ROTATION.length]!;
 }
 
 export function drawHand(mode: ModeId, f: Frame): void {

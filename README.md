@@ -94,13 +94,16 @@ checks it could not run and verifies everything else.
 
 ## The piece
 
-Five renderings take turns over the same record, changing every few seasons within a pass of
-the loop (the player can also hold any one of them for the whole loop): the plate (evidence), the field (the league's own colours), the ledger (its words,
+Five renderings draw the same record, and the player holds whichever one you choose for the
+whole loop: the plate (evidence), the field (the league's own colours), the ledger (its words,
 counted in a table beside the court), the measure (closest-defender distance, made in front of
 you) and the hand (paint, whose strokes are real player trajectories). In 2015-16 each of them
 builds the same way, from one possession to a night of them to the season, and is meant to get
 harder to read as it goes: the plate is struck with each path, the hand is painted over stroke
-on stroke, the field's players are lights in the colour of the zone they stand in. What varies from era to era is measured from that era's
+on stroke, the field's players are lights in the colour of the zone they stand in. The short
+overview is one fast pass along the loop that changes rendering as it goes: a season arriving,
+the seasons before the cameras as a time-lapse, 2015-16 from one possession to the season, then
+the seasons since. What varies from era to era is measured from that era's
 archive; the constants that turn a measurement into a mark are authored, and
 [docs/material-scalars.md](docs/material-scalars.md) lists the ones the scalar register declares.
 Viewer entry points, presenter controls and the URL grammar are in

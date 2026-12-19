@@ -227,8 +227,8 @@
       body.player { cursor: auto; }
 
       /* The player: the full work's canvas with a panel of controls over it,
-         in groups: which rendering draws (the tour or one held), the
-         transport, the scrub, and where the clock is. Every rule here names
+         in groups: which rendering draws, the transport, the scrub, and
+         where the clock is. Every rule here names
          the player's own elements or body.player, so no other route is
          restyled. The panel's ground is the plate's, written as three
          channels from palette.ts, never typed here. On a laptop it stands in
@@ -267,10 +267,8 @@
         color: rgba(232, 226, 214, 0.56);
       }
 
-      /* The choices, one row each: a box that is filled for the one chosen,
-         the row lit and outlined; and a dot at the end of the row whose
-         rendering is on screen now, which on the tour moves as the tour
-         does. The tour's row also says which one that is. */
+      /* The renderings, one row each: a box that is filled for the one
+         held, which is the one on screen, the row lit and outlined. */
       #player-modes {
         grid-area: modes;
         display: grid;
@@ -312,22 +310,6 @@
         color: var(--bone);
       }
       #player-modes [aria-checked="true"]::before { background: var(--bone); border-color: var(--bone); }
-      #player-modes [data-showing]::after {
-        content: "";
-        flex: 0 0 auto;
-        width: 6px;
-        height: 6px;
-        margin-left: auto;
-        border-radius: 50%;
-        background: rgba(232, 226, 214, 0.9);
-      }
-      #player-modes [data-showing]:not([aria-checked="true"]) { color: rgba(232, 226, 214, 0.9); }
-      #player-modes .player-now {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: rgba(232, 226, 214, 0.6);
-      }
 
       /* The transport, one column each. */
       #player-prev { grid-area: prev; }
@@ -493,8 +475,7 @@
       }
 
       /* Docked: on a phone the panel runs along the bottom edge at full
-         width, the choices wrapped in rows over the scrub and the
-         transport, with no heading, no title and no key line, and the
+         width, the renderings in a row over the scrub and the transport, with no heading, no title and no key line, and the
          renderings named without their article. A phone is a narrow
          portrait window, where the panel as a laptop shows it would cover
          half the court, or a short window under a finger, a phone on its
@@ -526,9 +507,8 @@
           padding-bottom: 6px;
           margin-bottom: 6px;
         }
-        /* Chips: the chosen one filled and outlined, and no box, so all six
-           fit a row where the window is wide enough; the dot follows the
-           name of the rendering on screen. */
+        /* Chips: the one held filled and outlined, and no box, so all five
+           fit one row. */
         body.player #player-modes [role="radio"] {
           flex: 1 1 auto;
           justify-content: center;
@@ -543,9 +523,7 @@
           background: rgba(232, 226, 214, 0.2);
           border-color: rgba(232, 226, 214, 0.7);
         }
-        body.player #player-modes [data-showing]::after { margin-left: 0; }
         body.player #player-modes .player-the,
-        body.player #player-modes .player-now,
         body.player #player-heading,
         body.player #player-title,
         body.player #player-keys,
@@ -559,7 +537,7 @@
         body.player #asset-state { left: auto; right: 22px; bottom: calc(var(--player-height, 0px) + 84px); }
       }
       /* Upright, the scrub takes a row of its own, at the panel's whole
-         width, between the choices in a grid of three and the transport. */
+         width, between the renderings and the transport. */
       @media (orientation: portrait) and (max-width: 600px) {
         body.player #player {
           grid-template-columns: repeat(3, minmax(44px, 64px)) 1fr;
@@ -570,9 +548,10 @@
         }
         body.player #player-clock { text-align: right; }
       }
-      /* Too narrow for six in a row: three and three, evenly. */
+      /* The narrowest phones: closer set, so the five still fit one row. */
       @media (orientation: portrait) and (max-width: 359px) {
-        body.player #player-modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+        body.player #player-modes { gap: 3px; }
+        body.player #player-modes [role="radio"] { min-width: 0; padding: 2px 3px; letter-spacing: 0; }
       }
       @media (orientation: portrait) and (max-width: 600px) and (pointer: coarse), (pointer: coarse) and (max-height: 500px) {
         body.player #overview-entry { bottom: calc(var(--player-height, 0px) + 64px); }

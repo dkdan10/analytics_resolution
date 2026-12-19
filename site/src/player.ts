@@ -3,16 +3,15 @@
  *
  * It holds no canvas context and draws nothing. The frame on screen is the
  * full work's, drawn by the same call from the same clock; the panel pauses
- * that clock, moves it, and chooses what draws it. The choice is one of six:
- * the TOUR, which gives each stretch of the loop to a different rendering in
- * turn (`tour.ts`), or one of the five renderings held for the whole loop.
+ * that clock, moves it, and chooses which of the five renderings draws it.
+ * One rendering is always held, for the whole loop: `PLAYER_OPENING` unless
+ * the address names another.
  *
  * ONLY A NAME CHANGES THE RENDERING. A rendering's name holds that rendering
- * at the same instant of the loop; TOUR lets the tour go on from the same
- * instant. Every other control that moves the clock (the scrub, the steps,
- * the arrows, Home and End) first holds the rendering on screen when the
- * gesture begins, so moving through the loop changes when the picture is and
- * never how it is drawn. Pause does not hold anything.
+ * at the same instant of the loop. Every other control (the scrub, the steps,
+ * the arrows, Home and End, pause) moves or stops the clock and nothing else,
+ * so moving through the loop changes when the picture is and never how it is
+ * drawn.
  *
  * `update` runs on every frame, so it writes the DOM only when a value it
  * shows has changed.
@@ -45,11 +44,16 @@ export interface PlayerTransport {
   togglePause(): void;
   isPaused(): boolean;
   position(): number;
-  /** The rendering held for the whole loop, or null while the tour plays. */
-  pinned(): ModeId | null;
-  /** Hold a rendering, or give the loop back to the tour with null. */
-  pin(id: ModeId | null): void;
+  /** The rendering held for the whole loop. */
+  pinned(): ModeId;
+  /** Hold another rendering. */
+  pin(id: ModeId): void;
 }
+
+/** The rendering the player opens on when the address names none: the
+ *  league's own zone colours and their key, which say soonest what the piece
+ *  is about. */
+export const PLAYER_OPENING: ModeId = "field";
 
 /**
  * How long, in milliseconds, a dragged pointer rests on the scrub before the
@@ -63,12 +67,10 @@ export const SCRUB_DWELL_MS = 120;
 
 /** The group's heading, which also names it. */
 const HEADING = "RENDERING";
-/** The first choice: no rendering held. */
-const TOUR = "TOUR";
 /** The keys, said in the rail's own words for them, each key with its word,
  *  set as the rail sets its own lines: a narrow panel breaks only between
  *  them, and the break stands for the separator it replaces. */
-const KEY_LINE = ["SPACE PAUSE", "←→ SCRUB", ", . STOPS", "T TOUR", "H NEXT RENDERING"];
+const KEY_LINE = ["SPACE PAUSE", "←→ SCRUB", ", . STOPS", "H NEXT RENDERING"];
 
 /** The plate's ground as three channels, so the panel's ground can carry an
  *  alpha of its own. Parsed from `palette.ts:GROUND` the way the shots probe
@@ -78,7 +80,7 @@ function groundChannels(hex: string): string {
 }
 
 /** A rendering's name in capitals, and the same without its article, which
- *  the docked panel and the tour's own line use where room is short. */
+ *  the docked panel uses where room is short. */
 function nameOf(id: ModeId): { full: string; article: string; short: string } {
   const full = MODE_TITLES[id].toUpperCase();
   const m = /^(THE )(.*)$/.exec(full);
@@ -112,11 +114,8 @@ export class Player {
   private readonly tip: HTMLElement;
   private readonly tipTime: HTMLElement;
   private readonly tipWhere: HTMLElement;
-  /** The tour's own line: which rendering it is on now. */
-  private readonly tourNow: HTMLElement;
-  /** The six choices, the tour (null) first, then the renderings in the order
-   *  the tour counts them. */
-  private readonly choices: { id: ModeId | null; el: HTMLButtonElement }[] = [];
+  /** The five renderings, in the order the full work's passes play them. */
+  private readonly choices: { id: ModeId; el: HTMLButtonElement }[] = [];
   /** The lines under the season: the act, and the stop inside the window. */
   private readonly titleLines: HTMLElement[] = [];
   /** The instant under a dragged pointer, while a drag is in progress: the
@@ -128,7 +127,7 @@ export class Player {
   private shownClock = "";
   private shownSecond = Number.NaN;
   private shownPaused: boolean | null = null;
-  private shownChoice = "";
+  private shownChoice: ModeId | null = null;
   private shownSeason = "";
   private readonly shownTitle: string[] = [];
   private shownTip = "";
@@ -150,34 +149,27 @@ export class Player {
     heading.setAttribute("aria-hidden", "true");
     root.querySelector<HTMLElement>("#player-keys")!.replaceChildren(keyLine(KEY_LINE));
 
-    // The choices: TOUR, then the renderings by the names the piece gives
-    // them, in the order the tour counts them; THE STACK is in no pass, so it
-    // has no name here. A radio group: one tab stop, the arrows move between
-    // the choices and choose as they go, and the one checked is the choice,
-    // not whatever happens to be on screen. The rendering on screen carries
-    // `data-showing`, which the stylesheet marks.
+    // The renderings by the names the piece gives them, in the order the
+    // full work's passes play them; THE STACK is in no pass, so it has no
+    // name here. A radio group: one tab stop, the arrows move between the
+    // names and choose as they go, and the one checked is the one held, which
+    // is the one on screen.
     const modes = root.querySelector<HTMLElement>("#player-modes")!;
     modes.setAttribute("aria-label", HEADING);
-    const radio = (id: ModeId | null): HTMLButtonElement => {
+    for (const id of rotationModes()) {
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", "false");
-      b.dataset.choice = id ?? "tour";
+      b.dataset.choice = id;
       b.tabIndex = -1;
       onPress(b, () => this.choose(id));
-      modes.append(b);
-      this.choices.push({ id, el: b });
-      return b;
-    };
-    const tour = radio(null);
-    this.tourNow = part("span", "player-now");
-    tour.append(part("span", "player-name", TOUR), this.tourNow);
-    for (const id of rotationModes()) {
       const n = nameOf(id);
       const name = part("span", "player-name");
       name.append(part("span", "player-the", n.article), n.short);
-      radio(id).append(name);
+      b.append(name);
+      modes.append(b);
+      this.choices.push({ id, el: b });
     }
     modes.addEventListener("keydown", (e) => {
       // A chord is the browser's: with a modifier the arrows are its own
@@ -264,13 +256,11 @@ export class Player {
       e.preventDefault();
     });
     // The scrub's own pointer capture, so a drag belongs to it from press to
-    // release however far the pointer drifts off its strip. The rendering on
-    // screen is held at the press, before the clock moves.
+    // release however far the pointer drifts off its strip.
     scrub.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       scrub.setPointerCapture(e.pointerId);
-      this.hold();
       this.drag(this.localAt(e));
     });
     scrub.addEventListener("pointermove", (e) => {
@@ -316,37 +306,32 @@ export class Player {
     root.hidden = false;
   }
 
-  /** Pause or resume: the play button, Space and a click on the canvas.
-   *  Holds nothing: the tour, if it is the choice, plays on. */
+  /** Pause or resume: the play button, Space and a click on the canvas. */
   togglePause(): void {
     this.transport.togglePause();
     this.syncPlay();
   }
 
   /**
-   * A choice from the group: a rendering held for the whole loop, or the tour
-   * with null. The clock stays at the same instant, except that a rendering
-   * chosen on the prelude, which every rendering draws alike, moves to the
-   * first season, so a press always changes the picture.
+   * Hold another rendering for the whole loop. The clock stays at the same
+   * instant, except that a rendering chosen on the prelude, which every
+   * rendering draws alike, moves to the first season, so a press always
+   * changes the picture. The one already held is no change at all.
    */
-  choose(id: ModeId | null): void {
-    if (id !== null && stateAt(this.transport.position(), this.schedule).act === 0) {
+  choose(id: ModeId): void {
+    if (id === this.transport.pinned()) return;
+    if (stateAt(this.transport.position(), this.schedule).act === 0) {
       const first = this.schedule.segments[0];
       if (first) this.seekLocal(first.start);
     }
     this.transport.pin(id);
   }
 
-  /** The rendering after the one on screen, in the tour's order, the last one
-   *  followed by the first; it is held. */
+  /** The rendering after the one held, in the passes' order, the last one
+   *  followed by the first. */
   nextRendering(): void {
     const order = rotationModes();
-    this.choose(order[(order.indexOf(this.onScreen()) + 1) % order.length]!);
-  }
-
-  /** Back to the tour, from the same instant. */
-  tour(): void {
-    this.choose(null);
+    this.choose(order[(order.indexOf(this.transport.pinned()) + 1) % order.length]!);
   }
 
   /**
@@ -355,27 +340,23 @@ export class Player {
    * own interior included, and the walk goes by index as the rail's does.
    */
   step(forward: boolean): void {
-    const mode = this.hold();
-    const starts = Navigator.starts(this.schedule, this.data, mode);
+    const starts = Navigator.starts(this.schedule, this.data, this.transport.pinned());
     this.seekLocal(stepFrom(starts, this.localNow(), forward ? 1 : -1, STOP_TOLERANCE_S));
   }
 
   /** Back or forward by the scrub's step, the coarse one with Shift. */
   nudge(forward: boolean, coarse: boolean): void {
-    this.hold();
     const step = coarse ? SCRUB_COARSE_S : SCRUB_STEP_S;
     this.seekLocal(this.localNow() + (forward ? step : -step));
   }
 
   /** The start of the loop. */
   home(): void {
-    this.hold();
     this.seekLocal(0);
   }
 
   /** The end of the loop. */
   end(): void {
-    this.hold();
     this.seekLocal(this.loop);
   }
 
@@ -399,12 +380,10 @@ export class Player {
       this.scrubEl.setAttribute("aria-valuenow", String(second));
       this.scrubEl.setAttribute("aria-valuetext", `${fmt(local)}, ${this.whereAt(local)}`);
     }
-    // The choice is read here, with the frame it chooses, and not when it is
-    // pressed. A drag has already held its rendering, so the rendering on
-    // screen is the clock's own.
-    const pinned = this.transport.pinned();
-    const mode = modeAt(t, this.schedule, pinned);
-    this.syncChoices(pinned, mode);
+    // The name is checked here, with the frame it names, and not when it is
+    // pressed.
+    const mode = modeAt(t, this.schedule, this.transport.pinned());
+    this.syncChoices(mode);
     const { season, lines } = this.titleAt(local, mode);
     if (season !== this.shownSeason) {
       this.shownSeason = season;
@@ -416,18 +395,6 @@ export class Player {
       this.titleLines[i]!.textContent = line;
     });
     this.syncPlay();
-  }
-
-  /** The rendering drawing the frame at the clock now. */
-  private onScreen(): ModeId {
-    return modeAt(this.transport.position(), this.schedule, this.transport.pinned());
-  }
-
-  /** Hold the rendering on screen, if the tour is the choice; the one held. */
-  private hold(): ModeId {
-    const mode = this.onScreen();
-    if (this.transport.pinned() === null) this.transport.pin(mode);
-    return mode;
   }
 
   /** The season at a loop instant, or the act's title over the prelude. */
@@ -457,27 +424,21 @@ export class Player {
     return { season, lines: [act, stop.toUpperCase()] };
   }
 
-  /** Check the choice, make it the group's one tab stop, mark the rendering
-   *  on screen, and say on the tour's own line which one that is. */
-  private syncChoices(pinned: ModeId | null, mode: ModeId): void {
-    const key = `${pinned ?? "tour"}|${mode}`;
-    if (key === this.shownChoice) return;
-    this.shownChoice = key;
+  /** Check the name of the rendering on screen and make it the group's one
+   *  tab stop. */
+  private syncChoices(mode: ModeId): void {
+    if (mode === this.shownChoice) return;
+    this.shownChoice = mode;
     for (const { id, el } of this.choices) {
-      const checked = id === pinned;
-      el.setAttribute("aria-checked", String(checked));
-      el.tabIndex = checked ? 0 : -1;
-      if (id !== null && id === mode) el.dataset.showing = "true";
-      else delete el.dataset.showing;
+      el.setAttribute("aria-checked", String(id === mode));
+      el.tabIndex = id === mode ? 0 : -1;
     }
-    this.tourNow.textContent = pinned === null ? `· ${nameOf(mode).short}` : "";
   }
 
   /**
    * The one way the panel moves the clock: to `local` in the pass the clock
    * is in now. The lift lands on `local` and never a hair before it, and
-   * holds it short of the loop's end, so no seek leaves its pass: the tour,
-   * let go again, goes on from the same pass.
+   * holds it short of the loop's end, so no seek leaves its pass.
    */
   private seekLocal(local: number): void {
     const { pass } = passLocal(this.transport.position(), this.loop, ROTATION_PASSES);

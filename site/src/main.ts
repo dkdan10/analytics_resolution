@@ -38,10 +38,10 @@ import {
   type StackOps,
 } from "./modes/operations";
 import { fmt, Navigator } from "./navigator";
-import { OVERVIEW_SECONDS, overviewAt } from "./overview";
+import { overviewAt, overviewChapters, overviewSeconds, overviewYears } from "./overview";
 import { makeView } from "./plate";
 import { Intro } from "./intro";
-import { Player } from "./player";
+import { Player, PLAYER_OPENING } from "./player";
 import { askAhead, renderTo, type Target } from "./render";
 import { entryOf, LANDING, type Landing } from "./route";
 import { semanticAt, semanticStopById, semanticTime } from "./semantic";
@@ -244,17 +244,16 @@ function bindTalkKeys(
 /**
  * The player's keyboard: Space pauses and resumes, the arrows move by the
  * scrub's step (Shift for the coarse one), Home and End go to the loop's
- * start and end, `,` and `.` step through the stops of the rendering on
- * screen, `h` holds the next rendering at the same instant, the key the rail
- * cycles its hands with, and `t` gives the loop back to the tour. Every key
- * that moves the clock holds the rendering on screen first, as the panel's
- * own controls do. Here each key answers one press at a time, and a chord is
- * the browser's, as it is on the panel's own controls.
+ * start and end, `,` and `.` step through the stops of the rendering held,
+ * and `h` holds the next rendering at the same instant, the key the rail
+ * cycles its hands with. Only `h` changes the rendering. Here each key
+ * answers one press at a time, and a chord is the browser's, as it is on the
+ * panel's own controls.
  *
  * While one of the panel's controls, a door or the credit's link has focus,
  * Space, Enter, the arrows, Home and End are left to it, as the rail leaves
  * them to its own, so a held arrow on the focused scrub keeps moving it. The
- * stop keys, `h` and `t` act wherever focus is.
+ * stop keys and `h` act wherever focus is.
  */
 function bindPlayerKeys(player: Player): void {
   window.addEventListener("keydown", (e) => {
@@ -291,9 +290,6 @@ function bindPlayerKeys(player: Player): void {
         break;
       case "h":
         player.nextRendering();
-        break;
-      case "t":
-        player.tour();
         break;
       default:
         break;
@@ -341,20 +337,19 @@ const PLAYER_WHEN_KEYS = ["t", "year", "stop"] as const;
  * With no key that names an instant it opens a few seconds into the first
  * season, where the full work's first frame with shots on it falls. A `t`, a
  * `year` or a `stop` is honoured as the full work honours it, its offset kept
- * whole, so a time past one loop still selects its pass. A stop that belongs
- * to one rendering, or a `mode` that names one of the tour's, opens with that
- * rendering held; anything else opens on the tour. A visitor who asks for
- * reduced motion gets a still frame until they press play, unless the address
- * asks to autoplay.
+ * whole. A stop that belongs to one rendering, or a `mode` that names one of
+ * the five, opens with that rendering held; anything else opens on
+ * `PLAYER_OPENING`. A visitor who asks for reduced motion gets a still frame
+ * until they press play, unless the address asks to autoplay.
  */
 function playerStart(
   q: URLSearchParams,
   selection: StartSelection,
-): { offset: number; paused: boolean; pinned: ModeId | null } {
+): { offset: number; paused: boolean; pinned: ModeId } {
   const paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     && q.get("autoplay") !== "1";
   const named = selection.semanticMode ?? q.get("mode");
-  const pinned = isModeId(named) && rotationModes().includes(named) ? named : null;
+  const pinned = isModeId(named) && rotationModes().includes(named) ? named : PLAYER_OPENING;
   const offset = PLAYER_WHEN_KEYS.some((key) => q.has(key)) ? selection.offset : OPENING_SECONDS;
   return { offset, paused, pinned };
 }
@@ -388,7 +383,7 @@ function showDoors(route: Landing, schedule: Schedule, q: URLSearchParams): void
     return;
   }
   open(fullEntry, "full", `FULL WORK · ${ROTATION_PASSES} × ${fmt(schedule.duration)}`);
-  open(overviewEntry, "overview", `${fmtDuration(OVERVIEW_SECONDS)} OVERVIEW`);
+  open(overviewEntry, "overview", `${fmtDuration(overviewSeconds(schedule))} OVERVIEW`);
 }
 
 function setStartup(text: string, state: "loading" | "ready" | "degraded" | "failed"): void {
@@ -488,8 +483,8 @@ async function main(): Promise<void> {
   // A semantic stop is a complete address: it selects both the frame and the
   // hand that makes that frame meaningful. A conflicting legacy `?mode=` may
   // not turn `plate.shell` into a Ledger image at Plate's timestamp.
-  // The player holds only a rendering of the tour, and its panel changes the
-  // hold (`playerStart`, below).
+  // The player always holds one of the five, and only its panel changes which
+  // (`playerStart`, below).
   const requested = playerRoute ? null : selection.semanticMode ?? q.get("mode");
   let modeOverride: ModeId | null =
     isModeId(requested) && (interactive || isGalleryMode(requested)) ? requested : null;
@@ -531,9 +526,11 @@ async function main(): Promise<void> {
   let player: Player | null = null;
   let intro: Intro | null = null;
   if (overview) {
-    clock = exhibitClock(0);
+    // `t` opens the overview that many of its own seconds in.
+    clock = exhibitClock(Math.max(0, Number(q.get("t")) || 0));
     credit.hidden = false;
     showDoors("overview", schedule, q);
+    intro = new Intro(document.getElementById("intro")!, data, schedule);
     // An overview that is not the landing is a step away from it, through the
     // player's door, and Escape takes the visitor back.
     if (LANDING !== "overview") returnOnEscape(q, displayProfile);
@@ -551,7 +548,7 @@ async function main(): Promise<void> {
       togglePause: () => tc.togglePause(),
       isPaused: () => tc.held,
       position: () => tc.seconds,
-      pinned: () => modeOverride,
+      pinned: () => modeOverride ?? start.pinned,
       pin: (id) => {
         modeOverride = id;
       },
@@ -725,7 +722,7 @@ async function main(): Promise<void> {
 
   console.log(`FADEAWAY - ${data.seasons.length} seasons, runtime `
     + `${Math.round(schedule.duration)}s ` + `(Act 0 ${ACT0_SECONDS}s), `
-    + `experience ${overview ? `overview ${OVERVIEW_SECONDS}s` : playerRoute ? "player" : clock.mode}`);
+    + `experience ${overview ? `overview ${overviewSeconds(schedule)}s` : playerRoute ? "player" : clock.mode}`);
 
   const inscriptions = buildInscriptions(data.seasons, schedule);
   let firstFrameComposed = false;
@@ -738,10 +735,30 @@ async function main(): Promise<void> {
     shownRendering = mode;
     document.body.dataset.rendering = mode;
   };
+  // The overview meets its seasons faster than the loop does, so it asks for
+  // their shots itself, in the order it will draw them and a few at a time.
+  const overviewYearsInOrder = overview
+    ? [...new Set(overviewChapters(schedule).flatMap((c) => overviewYears(c, schedule)))]
+    : [];
+  let overviewAsked = 0;
+  let overviewShown = "";
+  const askOverviewAhead = (): void => {
+    let waiting = 0;
+    for (let i = 0; i < overviewAsked; i++) {
+      if (!data.residentPoints(overviewYearsInOrder[i]!)) waiting++;
+    }
+    while (waiting < 3 && overviewAsked < overviewYearsInOrder.length) {
+      const year = overviewYearsInOrder[overviewAsked++]!;
+      if (data.residentPoints(year)) continue;
+      data.prefetchPoints(year);
+      waiting++;
+    }
+  };
   const frame = (now: number) => {
     const t = clock.at(now);
     if (overview) {
-      const scored = overviewAt(t, schedule, handNightSeconds);
+      const scored = overviewAt(t, schedule);
+      askOverviewAhead();
       witness(modeAt(scored.current.time, schedule, scored.current.mode));
       renderTo(
         target, scored.current.time, data, schedule, inscriptions,
@@ -766,8 +783,19 @@ async function main(): Promise<void> {
         );
         ctx.restore();
       }
-      overviewTitle.hidden = false;
-      overviewTitle.textContent = scored.title;
+      intro?.update(scored.current.time, scored.current.mode);
+      // The title names the season too: on a narrow screen the title block
+      // that carries it is not shown.
+      const titleYear = scored.section === "chapter" ? stateAt(scored.current.time, schedule).year : null;
+      const titleKey = `${scored.chapter}|${titleYear}`;
+      if (titleKey !== overviewShown) {
+        overviewShown = titleKey;
+        const season = titleYear === null ? null : data.byYear.get(titleYear)?.season ?? String(titleYear);
+        overviewTitle.hidden = false;
+        overviewTitle.textContent = scored.section === "chapter" && scored.current.mode
+          ? `${MODE_TITLES[scored.current.mode].toUpperCase()} · ${season ? `${season} · ` : ""}${scored.words}`
+          : scored.section === "intro" ? `FADEAWAY · ${scored.words}` : scored.words;
+      }
     } else {
       const stack = stackRenderAt(now / 1000);
       renderTo(

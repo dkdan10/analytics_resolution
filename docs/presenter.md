@@ -5,18 +5,22 @@ instant to look at, and in which rendering.
 
 ## Entry points
 
-- A bare `/` opens the player, the public landing page: the full work's own canvas, playing on
-  the tour from a few seconds into the first season, with a panel to choose the tour or hold one
-  rendering, pause, scrub and step through the stops, a door to the overview and a door to the
-  full work. A visitor who asks for reduced motion gets it paused. `?experience=player` opens the
-  same. Beside it, `&t=` or `&year=` chooses where it opens on the tour; `&mode=<id>` opens with
-  that rendering held, at `&t=` if one is given; and `&stop=<id>` opens at that stop with its
-  rendering held (`window.crest`, which belongs to none, opens on the tour).
-- `?experience=overview` plays the guided overview: a short tour that visits each rendering in
-  turn, with a title and a `FULL WORK` link. Escape returns to the player.
-- `?experience=full` plays the complete work without chrome: five passes of the loop, each moving
-  between the renderings, so that every stretch is seen in every rendering. Add `&mode=<id>` to
-  hold one rendering for the whole loop. A moving pointer shows the cursor briefly; Escape
+- A bare `/` opens the player, the public landing page: the full work's own canvas, playing
+  the field from a few seconds into the first season, with a panel to choose the rendering,
+  pause, scrub and step through the stops, a door to the overview and a door to the full work.
+  A visitor who asks for reduced motion gets it paused. `?experience=player` opens the same.
+  Beside it, `&t=` or `&year=` chooses where it opens; `&mode=<id>` opens with that rendering
+  held, at `&t=` if one is given; and `&stop=<id>` opens at that stop in its rendering
+  (`window.crest`, which belongs to none, opens in the field).
+- `?experience=overview` plays the guided overview: one fast pass along the loop that changes
+  rendering as it goes. The plate draws the first season arriving, the field runs the seasons
+  up to 2014-15 as a time-lapse, 2015-16 goes from one possession (the measure) to a night (the
+  plate) to the season (the hand, then the ledger's words), and the field runs the seasons
+  since. The title block names the season and the rendering, and a `FULL WORK` link leaves it.
+  `&t=` opens it that many of its own seconds in. Escape returns to the player.
+- `?experience=full` plays the complete work without chrome: five passes of the loop, each in
+  one rendering from the first season to the last. Add `&mode=<id>` to hold one rendering for
+  every pass. A moving pointer shows the cursor briefly; Escape
   returns to the player.
 - `?talk` opens the full work with the presenter rail, paused; add `&autoplay=1` to start it
   moving. `?nav` adds the rail to an autoplaying full view.
@@ -32,18 +36,13 @@ the current frame's address to the clipboard.
 
 ## The renderings
 
-Five renderings take turns over the same record. With none pinned, a pass of the loop is a tour:
-the seasons before 2015-16 go four at a time, 2015-16 whole and the seasons after it two at a
-time, each stretch to a different rendering, and the picture dips to the bare court where the
-rendering changes. Each pass moves every stretch on to the next rendering.
+Five renderings draw the same record. The full work gives each of them one whole pass of the
+loop, in the order below.
 
-In the player the panel's first group is the choice: TOUR, or one of the five renderings held
-for the whole loop. The one checked is the choice; a dot marks the rendering on screen, and on
-the tour its own row names it too. Only a name changes the rendering: a rendering's name holds
-it at the same instant (from the prelude, at the first season), and TOUR lets the tour go on
-from the same instant. Scrubbing, stepping, the arrows and `home`/`end` on the tour first hold
-the rendering on screen, so they move through time and never change how it is drawn. Pause
-holds nothing. The scrub is one loop: 2015-16 is the marked stretch, the first and last seasons
+In the player the panel's first group is the choice of rendering, and one of the five is always
+held. Only a name changes the rendering, at the same instant (from the prelude, at the first
+season). Scrubbing, stepping, the arrows and `home`/`end` move through time and never change
+how it is drawn. The scrub is one loop: 2015-16 is the marked stretch, the first and last seasons
 are at its ends, and the time and season under the pointer show while it hovers or drags.
 
 - **the plate**: the evidence, every filed coordinate as a mark;
@@ -73,9 +72,6 @@ In the player:
 | `,` `.` | previous / next stop of the rendering on screen |
 | `home` `end` | the start / end of the loop |
 | `h` | hold the next rendering at the same instant; from the prelude, at the first season |
-| `t` | back to the tour, from the same instant |
-
-On the tour, every key above that moves the clock first holds the rendering on screen.
 | `escape` | from `?experience=full` or `?experience=overview`, back to the player |
 
 With `?talk` or `?nav`:

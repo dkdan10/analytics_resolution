@@ -15,7 +15,7 @@ import { factExternal, type Loaded } from "./data";
 import { setContextDisplay, type DisplayProfile } from "./display";
 import { drawSettledInscriptions, drawSlug, type Inscription } from "./inscription";
 import {
-  drawHand, modeAt, modeForYear, openingFieldOf, tourDipAt, windowReadsOf, type ModeId,
+  drawHand, modeAt, openingFieldOf, windowReadsOf, type ModeId,
 } from "./modes";
 import { prewarmOpening } from "./modes/fieldlayer";
 import { completedStackState, NO_OPS, type StackRenderState } from "./modes/operations";
@@ -142,8 +142,9 @@ export function askAhead(
   if (st.next === null) return;
   data.prefetchPoints(st.next);
   if (data.byYear.get(st.next)?.points_by_day) {
-    // The rendering that will draw it, which the tour may not be on yet.
-    data.prefetchWindow(windowReadsOf(modeForYear(t, st.next, schedule, modeOverride)));
+    // The rendering that will draw it: the one drawing now, since a pass is
+    // one rendering from its first season to its last.
+    data.prefetchWindow(windowReadsOf(modeAt(t, schedule, modeOverride)));
   }
 }
 
@@ -254,10 +255,9 @@ export function renderTo(
   // The hand for this moment. Everything above is shared by all of them: the
   // ground, the prelude, the era's arc.
   if (remains > 0.001) {
-    // Where the tour changes rendering the picture dips to the bare court.
     drawHand(modeAt(t, schedule, modeOverride), {
       ctx, view, dpr, st, data, schedule, inscriptions,
-      remains: remains * tourDipAt(t, schedule, modeOverride),
+      remains,
       talk, navVisible, display, stack, candidate,
     });
   }

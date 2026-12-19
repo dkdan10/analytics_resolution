@@ -35,10 +35,9 @@ import { clearPlayerCaches } from "../modes/players";
 import { ACT_CUE_SECONDS } from "../modes/shared";
 import { clearCanvas } from "../modes/hand";
 import { clearLedgerCaches } from "../modes/ledger";
-import { OVERVIEW_CHAPTER_SECONDS, OVERVIEW_CHAPTERS } from "../overview";
+import { overviewChapters } from "../overview";
 import { COURT, makeView, type View } from "../plate";
 import type { Target } from "../render";
-import { semanticStopById, semanticTime } from "../semantic";
 import { clearAtlas } from "../textatlas";
 import { clearWashes } from "../wash";
 import {
@@ -620,16 +619,14 @@ export function rangesOf(schedule: Schedule, data: Loaded): Range[] {
       Math.min(at(beatClose.to), at(beatClose.from) + HEAD_S), "moving", listed);
     const crest = at(beatSeason.from + WINDOW_SEASON_CREST * (beatSeason.to - beatSeason.from));
     add("hand.season.crest", "hand", crest - HEAD_S / 2, crest + HEAD_S / 2, "moving", listed);
-    // The guided entry's chapters, each on its own hand: the passages a
-    // visitor meets first. The anchor is the chapter's semantic stop, resolved
-    // the way the overview resolves it.
-    OVERVIEW_CHAPTERS.forEach((chapter, index) => {
-      const stop = semanticStopById(chapter.stop);
-      const anchor = stop ? semanticTime(stop, schedule, nightSeconds) : null;
-      if (anchor === null) return;
-      add(`overview.chapter.${index + 1}`, chapter.mode,
-        anchor, anchor + OVERVIEW_CHAPTER_SECONDS, "moving", listed);
-    });
+    // The guided entry's played chapters, each on its own hand: the passages
+    // a visitor meets first. Its time-lapses hold each season still, so they
+    // are not motion to budget.
+    for (const chapter of overviewChapters(schedule)) {
+      if (!chapter.play) continue;
+      add(`overview.chapter.${chapter.id}`, chapter.mode,
+        chapter.play.from, chapter.play.to, "moving", listed);
+    }
   }
 
   // A range that names nothing, or a name that means two things, is a budget
