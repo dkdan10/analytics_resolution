@@ -95,7 +95,7 @@ checks it could not run and verifies everything else.
 ## The piece
 
 Five renderings take turns over the same record, changing every few seasons within a pass of
-the loop: the plate (evidence), the field (the league's own colours), the ledger (its words,
+the loop (the player can also hold any one of them for the whole loop): the plate (evidence), the field (the league's own colours), the ledger (its words,
 counted in a table beside the court), the measure (closest-defender distance, made in front of
 you) and the hand (paint, whose strokes are real player trajectories). In 2015-16 each of them
 builds the same way, from one possession to a night of them to the season, and is meant to get

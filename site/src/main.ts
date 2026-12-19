@@ -20,7 +20,6 @@ import {
   modeAt,
   MODE_IDS,
   MODE_TITLES,
-  passOfMode,
   ROTATION_PASSES,
   rotationModes,
   type ModeId,
@@ -44,15 +43,7 @@ import { makeView } from "./plate";
 import { Intro } from "./intro";
 import { Player } from "./player";
 import { askAhead, renderTo, type Target } from "./render";
-import {
-  DIRECT_KEYS,
-  entryOf,
-  LANDING,
-  LOOP_END_GUARD_S,
-  toPass,
-  wrapLoop,
-  type Landing,
-} from "./route";
+import { entryOf, LANDING, type Landing } from "./route";
 import { semanticAt, semanticStopById, semanticTime } from "./semantic";
 import { clearAtlas } from "./textatlas";
 import {
@@ -252,16 +243,18 @@ function bindTalkKeys(
 
 /**
  * The player's keyboard: Space pauses and resumes, the arrows move by the
- * scrub's step (Shift for the coarse one), Home returns to the start of the
- * pass on screen, `,` and `.` step through the stops of the rendering on
- * screen, and `h` shows the same instant in the next rendering, the key the
- * rail cycles its hands with. Here each key answers one press at a time, and
- * a chord is the browser's, as it is on the panel's own controls.
+ * scrub's step (Shift for the coarse one), Home and End go to the loop's
+ * start and end, `,` and `.` step through the stops of the rendering on
+ * screen, `h` holds the next rendering at the same instant, the key the rail
+ * cycles its hands with, and `t` gives the loop back to the tour. Every key
+ * that moves the clock holds the rendering on screen first, as the panel's
+ * own controls do. Here each key answers one press at a time, and a chord is
+ * the browser's, as it is on the panel's own controls.
  *
  * While one of the panel's controls, a door or the credit's link has focus,
  * Space, Enter, the arrows, Home and End are left to it, as the rail leaves
  * them to its own, so a held arrow on the focused scrub keeps moving it. The
- * stop keys and `h` act wherever focus is.
+ * stop keys, `h` and `t` act wherever focus is.
  */
 function bindPlayerKeys(player: Player): void {
   window.addEventListener("keydown", (e) => {
@@ -286,6 +279,10 @@ function bindPlayerKeys(player: Player): void {
         e.preventDefault();
         player.home();
         break;
+      case "End":
+        e.preventDefault();
+        player.end();
+        break;
       case ".":
         player.step(true);
         break;
@@ -294,6 +291,9 @@ function bindPlayerKeys(player: Player): void {
         break;
       case "h":
         player.nextRendering();
+        break;
+      case "t":
+        player.tour();
         break;
       default:
         break;
@@ -332,37 +332,31 @@ function startSelection(
   return { offset: 0, semanticMode: null };
 }
 
+/** The keys that say when the player opens; `mode` and `ops` say only how. */
+const PLAYER_WHEN_KEYS = ["t", "year", "stop"] as const;
+
 /**
- * Where the player opens, and whether it opens paused.
+ * Where the player opens, what it holds, and whether it opens paused.
  *
- * With no direct key it opens on the prelude's held card, the engraving whole
- * and both lines up. A direct key is honoured as the full work honours it,
- * except that the player pins no hand: an address that names a hand of the
- * rotation is carried to that hand's pass instead, so it opens on that hand at
- * that instant. Any other address keeps its offset, so a time past one loop
- * still selects its pass. A visitor who asks for reduced motion gets a still frame
- * until they press play, unless the address asks to autoplay.
+ * With no key that names an instant it opens a few seconds into the first
+ * season, where the full work's first frame with shots on it falls. A `t`, a
+ * `year` or a `stop` is honoured as the full work honours it, its offset kept
+ * whole, so a time past one loop still selects its pass. A stop that belongs
+ * to one rendering, or a `mode` that names one of the tour's, opens with that
+ * rendering held; anything else opens on the tour. A visitor who asks for
+ * reduced motion gets a still frame until they press play, unless the address
+ * asks to autoplay.
  */
 function playerStart(
-  schedule: Schedule,
   q: URLSearchParams,
   selection: StartSelection,
-): { offset: number; paused: boolean } {
+): { offset: number; paused: boolean; pinned: ModeId | null } {
   const paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     && q.get("autoplay") !== "1";
-  if (!DIRECT_KEYS.some((key) => q.has(key))) {
-    return { offset: OPENING_SECONDS, paused };
-  }
   const named = selection.semanticMode ?? q.get("mode");
-  if (!isModeId(named) || !rotationModes().includes(named)) {
-    return { offset: selection.offset, paused };
-  }
-  const local = wrapLoop(selection.offset, schedule.duration);
-  return {
-    offset: toPass(
-      passOfMode(named, local, schedule), local, schedule.duration, LOOP_END_GUARD_S),
-    paused,
-  };
+  const pinned = isModeId(named) && rotationModes().includes(named) ? named : null;
+  const offset = PLAYER_WHEN_KEYS.some((key) => q.has(key)) ? selection.offset : OPENING_SECONDS;
+  return { offset, paused, pinned };
 }
 
 function fmtDuration(seconds: number): string {
@@ -494,8 +488,8 @@ async function main(): Promise<void> {
   // A semantic stop is a complete address: it selects both the frame and the
   // hand that makes that frame meaningful. A conflicting legacy `?mode=` may
   // not turn `plate.shell` into a Ledger image at Plate's timestamp.
-  // The player pins no hand: the rotation alone decides which one draws, and a
-  // hand an address names is reached through its pass instead.
+  // The player holds only a rendering of the tour, and its panel changes the
+  // hold (`playerStart`, below).
   const requested = playerRoute ? null : selection.semanticMode ?? q.get("mode");
   let modeOverride: ModeId | null =
     isModeId(requested) && (interactive || isGalleryMode(requested)) ? requested : null;
@@ -545,8 +539,11 @@ async function main(): Promise<void> {
     if (LANDING !== "overview") returnOnEscape(q, displayProfile);
   } else if (playerRoute) {
     // The full work's own clock in a visitor's hands: it plays, pauses and
-    // moves, and every frame is drawn by the full work's call below.
-    const start = playerStart(schedule, q, selection);
+    // moves, and every frame is drawn by the full work's call below. The
+    // rendering it holds is this route's `modeOverride`, read by that call on
+    // every frame like any other route's.
+    const start = playerStart(q, selection);
+    modeOverride = start.pinned;
     const tc = new TalkClock(start.offset, start.paused);
     clock = tc;
     const panel = new Player(playerRoot, schedule, data, {
@@ -554,6 +551,10 @@ async function main(): Promise<void> {
       togglePause: () => tc.togglePause(),
       isPaused: () => tc.held,
       position: () => tc.seconds,
+      pinned: () => modeOverride,
+      pin: (id) => {
+        modeOverride = id;
+      },
     });
     player = panel;
     intro = new Intro(document.getElementById("intro")!, data, schedule);
@@ -728,10 +729,20 @@ async function main(): Promise<void> {
 
   const inscriptions = buildInscriptions(data.seasons, schedule);
   let firstFrameComposed = false;
+  /** The rendering the last frame drew, as written to the body for the
+   *  scripts that check the page: what is on screen, read apart from any
+   *  panel that names it. */
+  let shownRendering = "";
+  const witness = (mode: ModeId): void => {
+    if (mode === shownRendering) return;
+    shownRendering = mode;
+    document.body.dataset.rendering = mode;
+  };
   const frame = (now: number) => {
     const t = clock.at(now);
     if (overview) {
       const scored = overviewAt(t, schedule, handNightSeconds);
+      witness(modeAt(scored.current.time, schedule, scored.current.mode));
       renderTo(
         target, scored.current.time, data, schedule, inscriptions,
         scored.current.mode, false, false, completedStackState(NO_OPS), null, displayProfile,
@@ -763,6 +774,7 @@ async function main(): Promise<void> {
         target, t, data, schedule, inscriptions, modeOverride,
         talkMode, wantsNav, stack, null, displayProfile,
       );
+      witness(modeAt(t, schedule, modeOverride));
       // Every route but the overview, from every frame it draws, a held one
       // too: these play the piece in its own order, where the season after
       // this one is the one drawn next unless a presenter or a visitor

@@ -26,8 +26,13 @@
  *
  *    1  the canvas is the viewport, backed as the full work backs it, and the
  *       body keeps the exhibit class;
- *    2  opened paused at an instant of each pass, the name checked is that
- *       pass's rendering, by the page's own `modeAt`;
+ *    2  opened paused at an instant of each pass, TOUR is the choice checked,
+ *       and the rendering marked as on screen, and the one the body says the
+ *       frame drew, are the tour's there, by the page's own `modeAt`; and
+ *       with each rendering held, a click on the scrub at instants across the
+ *       whole loop (2015-16 and both sides of a change of rendering in the
+ *       tour among them) moves the clock there and leaves both the choice
+ *       checked and the rendering drawn on the one held;
  *    3  a frame lifted into a hand's own pass is the frame the first pass draws
  *       at the same point of the loop, drawn on fresh surfaces and judged by
  *       the probes' noise rule against a floor measured by drawing one request
@@ -38,13 +43,15 @@
  *       scrub, the overview's door, the full work's door and the credit's link;
  *    6  the credit is shown with its link, and meets neither door nor the panel,
  *       at the run's size, a smaller laptop's and each phone's;
- *    7  every text inside the panel that carries a digit is the clock or a
+ *    7  every text inside the panel that carries a digit is the clock, the
+ *       scrub's time under the pointer (no later than the loop's end), or a
  *       season the record names;
  *    8  the panel's ground is the plate's, at the stylesheet's alpha, and no
  *       rule of the player types the ground;
  *    9  the opening frame shows shots: it is brighter than the bare court;
- *   10  a name pressed on the first frame shown checks that name and brings the
- *       clock to the first season within the press's time;
+ *   10  a rendering's name pressed on the first frame shown checks that name,
+ *       draws that rendering, and has the clock in the first season or later,
+ *       within the press's time;
  *   11  the full work, and a direct address, show none of the player's chrome
  *       and hide the cursor;
  *   12  every control on the panel, both doors and the loading chip lie inside
@@ -55,8 +62,8 @@
  *
  * The assertions read a few looks, each taken from pages opened fresh: a
  * player page at each layout size (one, six, seven, eight and twelve), the paused
- * openings (two and seven), the probe page (three, four and nine), and pages
- * of their own for five, ten and eleven. A check that has only ever seen a
+ * openings and the held renderings (two and seven), the probe page (three, four
+ * and nine), and pages of their own for five, ten and eleven. A check that has only ever seen a
  * healthy player cannot be told from one that passes whatever it is shown, so
  * every run also spoils one look per seed (SEEDS), takes that look again, and
  * judges every assertion over the facts with it replaced: each seed must turn
@@ -75,8 +82,8 @@
  *   - `--sweep`: how much ink lies under the panel and each door, frame by
  *     frame through the window and at every season's middle, for every hand,
  *     at four sizes and both display profiles;
- *   - `--delay`: every data request held that long, a name pressed on the
- *     first frame shown, and what the chip said on every frame after.
+ *   - `--delay`: every data request held that long, a rendering's name pressed
+ *     on the first frame shown, and what the chip said on every frame after.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -186,6 +193,12 @@ const READY_MS = 15_000;
 const POLL_MS = 50;
 /** Assertion ten: how long a press on the first frame has to land. */
 const FIRST_PRESS_MS = 1_000;
+/** Assertion two: how far from the instant aimed at a click on the scrub may
+ *  land, in seconds: a pixel of the scrub is about two seconds of the loop at
+ *  the laptop's size, and the clock reads whole seconds. */
+const PIN_LANDING_S = 3;
+/** Assertion two's held renderings: the instant each opens on. */
+const PIN_OPEN_T = 20;
 /** Assertion nine: how long before the first season the bare court it is held
  *  against is taken: the prelude's last instant, its words gone. */
 const PLATEAU_LATER_S = 0.05;
@@ -387,7 +400,7 @@ async function lookAtPlayer(paths) {
   if (panel) {
     const walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (/\d/.test(n.data)) digits.push({ text: n.data, clock: n.parentElement?.id === "player-clock" });
+      if (/\d/.test(n.data)) digits.push({ text: n.data, where: n.parentElement?.id ?? "" });
     }
   }
 
@@ -444,23 +457,24 @@ async function lookAtPlayer(paths) {
   };
 }
 
-/** Sent to the page as source: what the panel names and checks, and what the
- *  page's own `modeAt` says should be checked at `t`. */
+/** Sent to the page as source: the choice the panel checks, the rendering it
+ *  marks as on screen, the one the body says the last frame drew, and what
+ *  the page's own `modeAt` says the tour draws at `t`. */
 async function lookAtNames({ paths, t }) {
   const m = await window.__landingReach(paths);
   const schedule = await window.__landingSchedule(m.timeline);
-  const names = [...document.querySelectorAll('#player-modes [role="radio"]')].map((b) => b.textContent);
-  const checked = document.querySelector('#player-modes [aria-checked="true"]')?.textContent ?? null;
+  const choice = (sel) => document.querySelector(`#player-modes ${sel}`)?.dataset.choice ?? null;
   const digits = [];
   const panel = document.getElementById("player");
   const walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    if (/\d/.test(n.data)) digits.push({ text: n.data, clock: n.parentElement?.id === "player-clock" });
+    if (/\d/.test(n.data)) digits.push({ text: n.data, where: n.parentElement?.id ?? "" });
   }
   return {
-    names,
-    checked,
-    expected: m.modes.MODE_TITLES[m.modes.modeAt(t, schedule, null)].toUpperCase(),
+    checked: choice('[aria-checked="true"]'),
+    showing: choice("[data-showing]"),
+    rendering: document.body.dataset.rendering ?? null,
+    expected: m.modes.modeAt(t, schedule, null),
     digits,
     loop: m.navigator.fmt(schedule.duration),
   };
@@ -504,6 +518,23 @@ async function lookAtProbe({ paths, size, later, plateauLater }) {
   const modes = m.modes.rotationModes();
   const passes = m.modes.ROTATION_PASSES;
   const guard = m.route.LOOP_END_GUARD_S;
+
+  // Two: the instants a held rendering is scrubbed to. Either side of the
+  // first change of rendering in the tour's first pass, far enough from it
+  // that a click a pixel off still lands on its own side; inside 2015-16;
+  // and the first season, the one after the window and the coda.
+  const tourAt = (t) => m.modes.modeAt(t, schedule, null);
+  const change = segs.find((seg) => tourAt(seg.start - 0.01) !== tourAt(seg.start + 0.01));
+  const before = segs[segs.indexOf(change) - 1];
+  const pinTargets = [
+    { name: `${seasonOf(segs[0])} arriving`, at: arriving(segs[0]) },
+    { name: `${seasonOf(before)}, before the tour's first change`, at: change.start - 4 },
+    { name: `${seasonOf(change)}, after it`, at: change.start + 4 },
+    { name: `${seasonOf(windowSeg)}, ten seconds in`, at: windowSeg.start + 10 },
+    { name: "the window's crest", at: stopAt("window.crest") },
+    { name: `${seasonOf(after)} arriving`, at: arriving(after) },
+    { name: "the coda", at: D - 3 },
+  ].map((p) => ({ ...p, tour: tourAt(p.at) }));
   const request = (mode, t, exact = true) => ({
     mode, t, width: size.width, height: size.height, dpr: "bounded", deviceDpr: size.deviceDpr, exact,
   });
@@ -582,6 +613,7 @@ async function lookAtProbe({ paths, size, later, plateauLater }) {
     firstSeasonStart: segs[0].start,
     ground: m.palette.GROUND,
     locals,
+    pinTargets,
     lift,
     starts,
     plateau,
@@ -644,12 +676,29 @@ const ASSERTIONS = [
   },
   {
     n: 2,
-    name: "the name checked at an instant of each pass is the rendering the tour is on there",
-    problems: (f) => f.names.flatMap((r) => {
-      const out = [];
-      if (r.checked !== r.expected) out.push(`${r.address}: ${r.checked ?? "no name"} is checked, where modeAt says ${r.expected}`);
-      return out;
-    }),
+    name: "on the tour the tour's rendering is marked and drawn; a held one stays held through a scrub",
+    problems: (f) => [
+      ...f.names.flatMap((r) => {
+        const out = [];
+        if (r.checked !== "tour") out.push(`${r.address}: ${r.checked ?? "no choice"} is checked, not the tour`);
+        if (r.showing !== r.expected) out.push(`${r.address}: ${r.showing ?? "no rendering"} is marked on screen, where modeAt says ${r.expected}`);
+        if (r.rendering !== r.expected) out.push(`${r.address}: the frame drew ${r.rendering ?? "nothing said"}, where modeAt says ${r.expected}`);
+        return out;
+      }),
+      ...f.pinned.flatMap((p) => {
+        const out = [];
+        for (const r of p.rows) {
+          const where = `${p.mode} held, the scrub at ${r.name} (${r.at.toFixed(2)} s)`;
+          if (!(Math.abs(r.landed - r.at) <= PIN_LANDING_S)) out.push(`${where}: the clock read ${r.clock}, not within ${PIN_LANDING_S} s of it`);
+          if (r.checked !== p.mode) out.push(`${where}: ${r.checked ?? "no choice"} is checked`);
+          if (r.rendering !== p.mode) out.push(`${where}: the frame drew ${r.rendering ?? "nothing said"}`);
+        }
+        // A held rendering checked only where the tour draws it anyway proves
+        // nothing: some instant must be one the tour gives to another.
+        if (!p.rows.some((r) => r.tour !== p.mode)) out.push(`${p.mode} held: no instant scrubbed to is one the tour gives to another rendering`);
+        return out;
+      }),
+    ],
   },
   {
     n: 3,
@@ -701,20 +750,23 @@ const ASSERTIONS = [
   },
   {
     n: 7,
-    name: "every digit in the panel is the clock or a season the record names",
+    name: "every digit in the panel is the clock, the scrub's time or a season the record names",
     problems: (f) => {
       const seen = [
-        ...Object.entries(f.player).flatMap(([size, p]) => p.digits.map((d) => ({ ...d, where: size, loop: p.loop }))),
-        ...f.names.flatMap((r) => r.digits.map((d) => ({ ...d, where: r.address, loop: r.loop }))),
+        ...Object.entries(f.player).flatMap(([size, p]) => p.digits.map((d) => ({ ...d, page: size, loop: p.loop }))),
+        ...f.names.flatMap((r) => r.digits.map((d) => ({ ...d, page: r.address, loop: r.loop }))),
       ];
       const out = [];
       for (const d of seen) {
         const text = d.text.trim();
-        if (d.clock) {
+        if (d.where === "player-clock") {
           const m = /^\d+:\d{2} \/ (\d+:\d{2})$/.exec(text);
-          if (!m || m[1] !== d.loop) out.push(`${d.where}: the clock reads "${text}", not a time over ${d.loop}`);
+          if (!m || m[1] !== d.loop) out.push(`${d.page}: the clock reads "${text}", not a time over ${d.loop}`);
+        } else if (d.where === "player-tip-time") {
+          const at = clockSeconds(`${text} /`);
+          if (!(at <= clockSeconds(`${d.loop} /`))) out.push(`${d.page}: the scrub's time reads "${text}", not a time within ${d.loop}`);
         } else if (!SEASONS.has(text.toUpperCase())) {
-          out.push(`${d.where}: "${text}" carries a digit and is neither the clock nor a season`);
+          out.push(`${d.page}: "${text}" carries a digit and is neither the clock, the scrub's time nor a season`);
         }
       }
       return [...new Set(out)];
@@ -756,8 +808,9 @@ const ASSERTIONS = [
     problems: (f) => {
       const c = f.firstClick;
       const out = [];
-      if (c.after.checked !== c.want || c.before.checked === c.want) {
-        out.push(`${c.before.checked} became ${c.after.checked}, where the press was on ${c.want}`);
+      if (c.after.checked !== c.want || c.after.rendering !== c.want || c.before.rendering === c.want) {
+        out.push(`${c.before.checked} drawing ${c.before.rendering} became ${c.after.checked} drawing `
+          + `${c.after.rendering}, where the press was on ${c.want}`);
       }
       if (!(clockSeconds(c.after.clock) >= c.firstSeasonStart)) {
         out.push(`the clock read ${c.after.clock}, short of the first season at ${c.firstSeasonStart} s`);
@@ -962,15 +1015,71 @@ async function namesLook(info) {
   return rows;
 }
 
-/** Sent to the page as source: the player's clock and the name it checks. */
+/** Sent to the page as source: the player's clock, the choice it checks, the
+ *  rendering the body says the last frame drew, and the loading chip. */
 function playerState() {
   const checked = document.querySelector('#player-modes [aria-checked="true"]');
   const chip = document.getElementById("asset-state");
   return {
     clock: document.getElementById("player-clock")?.textContent ?? null,
-    checked: checked ? checked.textContent : null,
+    checked: checked ? checked.dataset.choice ?? null : null,
+    rendering: document.body.dataset.rendering ?? null,
     chip: chip && !chip.hidden ? chip.textContent : null,
   };
+}
+
+/** Sent to the page as source: where on the screen a loop instant lies on the
+ *  scrub's strip, at its vertical middle. */
+function scrubPoint({ at, D }) {
+  const r = document.getElementById("player-scrub").getBoundingClientRect();
+  return { x: r.left + (at / D) * r.width, y: r.top + r.height / 2 };
+}
+
+/**
+ * Assertion two's held renderings: each opened paused with that rendering
+ * held, and the scrub clicked at each target instant in turn, a real click
+ * from the browser's own pointer. After each, the clock, the choice checked
+ * and the rendering drawn. An optional spoil is applied once the page has
+ * settled.
+ */
+async function pinnedLook(info, spoil = null) {
+  const context = await browser.newContext({
+    viewport: { width: SIZE.width, height: SIZE.height },
+    deviceScaleFactor: SIZE.deviceDpr,
+    reducedMotion: "reduce",
+  });
+  await context.addInitScript(install, 0);
+  const out = [];
+  try {
+    for (const mode of info.modes) {
+      const address = `?experience=player&mode=${mode}&t=${PIN_OPEN_T}`;
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(`page error: ${String(e).split("\n")[0]}`));
+      page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text().split("\n")[0]}`); });
+      const handle = { page, errors, check: () => { if (errors.length) throw new Error(errors.join(" | ")); } };
+      await arrive(handle, address);
+      await settle(handle, POLL_MS);
+      if (spoil) await page.evaluate(spoil);
+      const rows = [];
+      for (const target of info.pinTargets) {
+        const p = await page.evaluate(scrubPoint, { at: target.at, D: info.D });
+        await page.mouse.click(p.x, p.y);
+        await twoFrames(page);
+        await twoFrames(page);
+        const now = await page.evaluate(playerState);
+        rows.push({ ...target, ...now, landed: clockSeconds(now.clock) });
+      }
+      // The pointer is taken off the scrub, so no hover is left over it.
+      await page.mouse.move(0, 0);
+      handle.check();
+      out.push({ mode, address, rows });
+      await page.close();
+    }
+  } finally {
+    await context.close();
+  }
+  return out;
 }
 
 /**
@@ -994,18 +1103,18 @@ async function pressLook(info, dir, { delay = 0, chipWatchMs = 0 } = {}) {
   try {
     await h.page.goto(`${origin}/?experience=player`, { waitUntil: "domcontentloaded", timeout: STARTUP_MS });
     // The names are laid out under the startup card before it goes, so where
-    // the third one is can be read while the card is still up. The third,
-    // because the tour opens on the second and a press has to change the name.
+    // THE LEDGER is can be read while the card is still up. THE LEDGER,
+    // because the tour opens on another and a press has to change the picture.
     const by = Date.now() + STARTUP_MS + delay * 8;
     let target = null;
     for (;;) {
       const s = await h.page.evaluate(() => {
-        const el = document.querySelector('#player-modes [role="radio"]:nth-child(3)');
+        const el = document.querySelector('#player-modes [data-choice="ledger"]');
         const r = el?.getBoundingClientRect();
         return {
           shown: window.__firstShown !== undefined,
           fault: document.getElementById("fault") !== null,
-          box: r && r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2, text: el.textContent } : null,
+          box: r && r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2, text: el.dataset.choice } : null,
         };
       });
       if (s.fault) throw new Error(`?experience=player put up the fault screen ${h.errors.join(" | ")}`);
@@ -1017,7 +1126,8 @@ async function pressLook(info, dir, { delay = 0, chipWatchMs = 0 } = {}) {
     const was = await h.page.evaluate(playerState);
     await h.page.mouse.click(target.x, target.y);
     const pressed = Date.now();
-    const landed = (s) => s.checked === target.text && clockSeconds(s.clock) >= info.firstSeasonStart;
+    const landed = (s) => s.checked === target.text && s.rendering === target.text
+      && clockSeconds(s.clock) >= info.firstSeasonStart;
     const chips = new Set();
     let now = await h.page.evaluate(playerState);
     if (now.chip) chips.add(now.chip);
@@ -1099,6 +1209,14 @@ const SEEDS = [
     spoil: () => document.body.classList.remove("exhibit"),
   },
   {
+    name: "the tour chosen again after every click on the scrub",
+    assertion: 2,
+    look: "pinned",
+    spoil: () => document.getElementById("player-scrub").addEventListener("pointerup", () => {
+      setTimeout(() => document.querySelector('#player-modes [data-choice="tour"]').click(), 0);
+    }),
+  },
+  {
     name: "each lift compared with the first pass's frame a second later",
     assertion: 3,
     look: "probe",
@@ -1148,6 +1266,7 @@ async function seededFacts(seed, base) {
   if (seed.look === "player") f.player[labelOf(SIZE)] = await playerLook(SIZE, seed.spoil);
   else if (seed.look === "tabs") f.tabs = await tabsLook(seed.spoil);
   else if (seed.look === "probe") f.probe = await probeLook(SEED_LATER_S);
+  else if (seed.look === "pinned") f.pinned = await pinnedLook(base.probe, seed.spoil);
   else throw new Error(`a seed spoils no look: ${seed.name}`);
   return f;
 }
@@ -1163,10 +1282,10 @@ async function timeControl({ control, watchMs }) {
     const c = document.getElementById("asset-state");
     return c && !c.hidden ? c.textContent : null;
   };
-  const el = control.name
-    ? [...document.querySelectorAll('#player-modes [role="radio"]')].find((b) => b.textContent === control.name)
+  const el = control.choice
+    ? document.querySelector(`#player-modes [data-choice="${control.choice}"]`)
     : document.querySelector(control.selector);
-  if (!el) throw new Error(`no control ${control.name ?? control.selector}`);
+  if (!el) throw new Error(`no control ${control.choice ?? control.selector}`);
   if (control.key) el.focus();
   const before = clock();
   const t0 = performance.now();
@@ -1203,7 +1322,6 @@ async function timeControl({ control, watchMs }) {
 
 async function timedSeeks(info) {
   const s = info.seeks;
-  const hand = info.titles.hand;
   const SEEKS = [
     {
       name: `THE HAND mid-arrival of ${s.handArriving.season}, back one scrub step`,
@@ -1213,7 +1331,7 @@ async function timedSeeks(info) {
     {
       name: "a cold pick of THE HAND at the window's crest",
       address: "?experience=player&stop=window.crest",
-      control: { name: hand },
+      control: { choice: "hand" },
     },
     {
       name: "THE PLATE a second into the gestures, then previous",
@@ -1434,11 +1552,18 @@ try {
     layoutSizes: LAYOUT_SIZES.map(labelOf),
     tabs: await tabsLook(),
     names: await namesLook(probe),
+    pinned: await pinnedLook(probe),
     firstClick: await pressLook(probe, join(OUT, "first-press", labelOf(SIZE))),
     closed: await closedLook(),
   };
   console.log(`landing: the locals: ${probe.locals.map((s) => `${s.name} (${s.at})`).join(", ")}; `
     + `${probe.lift.length} lift comparisons, ${probe.starts.lifts} stop lifts, ${facts.names.length} paused openings`);
+  console.log(`landing: each rendering held and the scrub clicked at ${probe.pinTargets
+    .map((p) => `${p.name} (${p.at.toFixed(2)} s, the tour's ${p.tour})`).join(", ")}`);
+  for (const p of facts.pinned) {
+    console.log(`landing:   ${p.mode.padEnd(7)} clock ${p.rows.map((r) => r.clock?.split(" /")[0]).join(", ")}; `
+      + `checked ${[...new Set(p.rows.map((r) => r.checked))].join("/")}, drawn ${[...new Set(p.rows.map((r) => r.rendering))].join("/")}`);
+  }
   console.log(`landing: tab order ${facts.tabs.order.join(" > ")}`);
   const fc = facts.firstClick;
   console.log(`landing: first press ${Math.round(fc.pressedAfterMs)} ms after the first frame shown: `

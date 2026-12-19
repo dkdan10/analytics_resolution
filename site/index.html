@@ -226,97 +226,259 @@
       body.overview { cursor: auto; }
       body.player { cursor: auto; }
 
-      /* The player: the full work's canvas with a small panel over it. Every
-         rule here names the player's own elements or body.player, so no
-         other route is restyled. The panel's ground is the plate's, written
-         as three channels from palette.ts, never typed here. */
+      /* The player: the full work's canvas with a panel of controls over it,
+         in groups: which rendering draws (the tour or one held), the
+         transport, the scrub, and where the clock is. Every rule here names
+         the player's own elements or body.player, so no other route is
+         restyled. The panel's ground is the plate's, written as three
+         channels from palette.ts, never typed here. On a laptop it stands in
+         the margin right of the court, as wide as that margin allows up to
+         a limit; the court is about 0.96 of the window's height wide. */
       #player {
         position: fixed;
         z-index: 12;
         right: 20px;
         top: 52px;
-        width: 180px;
+        width: clamp(180px, calc((100vw - 96vh) / 2 - 40px), 220px);
         box-sizing: border-box;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
+        grid-template-areas:
+          "head head head"
+          "modes modes modes"
+          "prev play next"
+          "scrub scrub scrub"
+          "where where where"
+          "title title title"
+          "keys keys keys";
         gap: 0 4px;
-        padding: 8px;
-        background: rgba(var(--player-ground), 0.72);
+        padding: 10px;
+        border: 1px solid rgba(232, 226, 214, 0.1);
+        border-radius: 3px;
+        background: rgba(var(--player-ground), 0.86);
         font: 12px/1.5 var(--mono);
         color: rgba(232, 226, 214, 0.76);
       }
       #player[hidden], #overview-entry[hidden] { display: none; }
-      /* One column each for the three transport buttons; every other part
-         takes the panel's width. */
-      #player > * { grid-column: 1 / -1; }
+      #player-heading {
+        grid-area: head;
+        margin: 0 0 4px;
+        letter-spacing: 0.14em;
+        color: rgba(232, 226, 214, 0.56);
+      }
+
+      /* The choices, one row each: a box that is filled for the one chosen,
+         the row lit and outlined; and a dot at the end of the row whose
+         rendering is on screen now, which on the tour moves as the tour
+         does. The tour's row also says which one that is. */
+      #player-modes {
+        grid-area: modes;
+        display: grid;
+        gap: 2px;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(232, 226, 214, 0.1);
+      }
+      #player-modes [role="radio"] {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        min-height: 26px;
+        padding: 2px 7px;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 2px;
+        text-align: left;
+        font: inherit;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+        color: rgba(232, 226, 214, 0.66);
+        cursor: pointer;
+      }
+      #player-modes [role="radio"]::before {
+        content: "";
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: 8px;
+        height: 8px;
+        border: 1px solid rgba(232, 226, 214, 0.45);
+      }
+      #player-modes [role="radio"]:hover { background: rgba(232, 226, 214, 0.06); color: var(--bone); }
+      #player-modes [aria-checked="true"],
+      #player-modes [aria-checked="true"]:hover {
+        background: rgba(232, 226, 214, 0.13);
+        border-color: rgba(232, 226, 214, 0.42);
+        color: var(--bone);
+      }
+      #player-modes [aria-checked="true"]::before { background: var(--bone); border-color: var(--bone); }
+      #player-modes [data-showing]::after {
+        content: "";
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        margin-left: auto;
+        border-radius: 50%;
+        background: rgba(232, 226, 214, 0.9);
+      }
+      #player-modes [data-showing]:not([aria-checked="true"]) { color: rgba(232, 226, 214, 0.9); }
+      #player-modes .player-now {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: rgba(232, 226, 214, 0.6);
+      }
+
+      /* The transport, one column each. */
+      #player-prev { grid-area: prev; }
+      #player-play { grid-area: play; }
+      #player-next { grid-area: next; }
       #player > button {
-        grid-column: auto;
-        min-height: 28px;
+        min-height: 30px;
         padding: 5px 0;
         background: transparent;
-        border: 1px solid rgba(232, 226, 214, 0.12);
+        border: 1px solid rgba(232, 226, 214, 0.18);
         border-radius: 2px;
-        color: rgba(232, 226, 214, 0.82);
+        color: rgba(232, 226, 214, 0.86);
         font-family: var(--mono);
         font-size: 12px;
         cursor: pointer;
       }
-      #player > button:hover { border-color: rgba(232, 226, 214, 0.35); color: var(--bone); }
-      #player > button:active { background: rgba(232, 226, 214, 0.07); }
-      /* The renderings' names, one row each; the one on screen is lit as the
-         rail lights its current row. */
-      #player-modes { display: grid; margin: 0 0 6px; }
-      #player-modes [role="radio"] {
-        min-height: 24px;
-        padding: 2px 6px;
-        background: transparent;
-        border: 0;
-        text-align: left;
-        font: inherit;
-        letter-spacing: 0.1em;
-        color: rgba(232, 226, 214, 0.72);
-        cursor: pointer;
-      }
-      #player-modes [role="radio"]:hover { background: rgba(232, 226, 214, 0.05); color: var(--bone); }
-      #player-modes [aria-checked="true"] { background: rgba(232, 226, 214, 0.1); color: var(--bone); }
-      /* Act, season and the window's stop, set under the clock: a title that
-         wraps or empties then moves nothing a visitor is pressing. */
-      #player-title {
-        order: 1;
-        margin-top: 4px;
-        letter-spacing: 0.08em;
-        color: rgba(232, 226, 214, 0.86);
-      }
-      #player-title > div { min-height: 1.5em; }
-      /* The heading reads as the rail's act rows do, the key line as the
-         rail's keys. */
-      #player-heading { letter-spacing: 0.14em; color: rgba(232, 226, 214, 0.58); }
-      #player-keys {
-        order: 2;
-        margin-top: 6px;
-        letter-spacing: 0.06em;
-        color: rgba(232, 226, 214, 0.66);
-        overflow: hidden;
-      }
-      /* The rail's scrub: padding widens the grab area without thickening
-         the bar. */
+      #player > button:hover { border-color: rgba(232, 226, 214, 0.45); color: var(--bone); }
+      #player > button:active { background: rgba(232, 226, 214, 0.08); }
+
+      /* The scrub: one loop. A thin track with the window's stretch raised
+         on it and named over it, a fill to the clock and a handle at it,
+         the first and last seasons under its ends, and while the pointer is
+         over it or dragging it, the time and season under the pointer in
+         place of the window's name. All of it is the scrub's to press. */
       #player-scrub {
+        grid-area: scrub;
         position: relative;
-        height: 3px;
-        min-height: 28px;
-        box-sizing: border-box;
-        padding: 12px 0 13px;
-        background: rgba(232, 226, 214, 0.1);
-        background-clip: content-box;
+        height: 50px;
+        margin-top: 8px;
         cursor: pointer;
         touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        --track-top: 23px;
       }
-      #player-scrub .fill {
+      #player-scrub .scrub-track {
         position: absolute;
-        inset: 12px auto 13px 0;
-        background: rgba(232, 226, 214, 0.45);
+        left: 0;
+        right: 0;
+        top: var(--track-top);
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(232, 226, 214, 0.16);
       }
-      #player-clock { color: rgba(232, 226, 214, 0.68); }
+      #player-scrub .scrub-band {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        box-sizing: border-box;
+        border: 1px solid rgba(232, 226, 214, 0.5);
+        border-radius: 2px;
+        background: rgba(232, 226, 214, 0.14);
+      }
+      #player-scrub .scrub-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 2px;
+        background: rgba(232, 226, 214, 0.62);
+      }
+      #player-scrub .scrub-handle {
+        position: absolute;
+        top: 50%;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--bone);
+        box-shadow: 0 0 0 2px rgba(var(--player-ground), 1);
+        transform: translate(-50%, -50%);
+      }
+      #player-scrub:hover .scrub-handle,
+      #player-scrub:focus-visible .scrub-handle { width: 14px; height: 14px; }
+      #player-scrub .scrub-mark,
+      #player-scrub .scrub-tip {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.06em;
+        font-variant-numeric: tabular-nums;
+      }
+      #player-scrub .scrub-mark { color: rgba(232, 226, 214, 0.74); }
+      #player-scrub .scrub-tip {
+        z-index: 1;
+        display: flex;
+        gap: 6px;
+        padding: 0 5px;
+        border-radius: 2px;
+        background: var(--bone);
+        color: rgba(var(--player-ground), 1);
+      }
+      #player-scrub .scrub-tip[hidden] { display: none; }
+      #player-tip-where::before { content: "·"; margin-right: 6px; }
+      #player-scrub .scrub-ends {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        line-height: 14px;
+        letter-spacing: 0.04em;
+        color: rgba(232, 226, 214, 0.6);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Where the clock is: the season and the clock, then the act and, in
+         the window, the stop the rendering on screen has reached. Set under
+         the controls, so a line that wraps or empties moves nothing a
+         visitor is pressing. */
+      #player-where {
+        grid-area: where;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(232, 226, 214, 0.1);
+      }
+      #player-season {
+        font-size: 15px;
+        letter-spacing: 0.04em;
+        color: var(--bone);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      #player-clock {
+        color: rgba(232, 226, 214, 0.7);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      #player-title {
+        grid-area: title;
+        letter-spacing: 0.08em;
+        color: rgba(232, 226, 214, 0.8);
+      }
+      #player-title > div { min-height: 1.5em; }
+      #player-keys {
+        grid-area: keys;
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(232, 226, 214, 0.1);
+        letter-spacing: 0.06em;
+        color: rgba(232, 226, 214, 0.6);
+        overflow: hidden;
+      }
 
       /* A finger, not a mouse: every control on the player is as tall as a
          fingertip needs, and the second door stands clear of the first at
@@ -326,14 +488,14 @@
         #player-modes [role="radio"],
         body.player #overview-entry,
         body.player #full-entry { min-height: 44px; }
-        #player-scrub { min-height: 44px; padding: 20px 0 21px; }
-        #player-scrub .fill { inset: 20px auto 21px 0; }
+        #player-scrub { height: 56px; --track-top: 26px; }
         body.player #overview-entry { bottom: 72px; }
       }
 
       /* Docked: on a phone the panel runs along the bottom edge at full
-         width, the names wrapped in rows over one row of transport, scrub
-         and clock, with no title and no key line. A phone is a narrow
+         width, the choices wrapped in rows over the scrub and the
+         transport, with no heading, no title and no key line, and the
+         renderings named without their article. A phone is a narrow
          portrait window, where the panel as a laptop shows it would cover
          half the court, or a short window under a finger, a phone on its
          side, which that panel would run off. The doors, the credit and the
@@ -347,20 +509,70 @@
           bottom: 0;
           left: 0;
           width: auto;
-          grid-template-columns: repeat(3, minmax(44px, auto)) 1fr auto;
-          align-items: center;
+          padding: 8px 10px;
+          border-width: 1px 0 0;
+          border-radius: 0;
+          grid-template-columns: repeat(3, minmax(44px, 60px)) 1fr auto;
+          grid-template-areas:
+            "modes modes modes modes modes"
+            "prev play next scrub clock";
           gap: 0 8px;
+          align-items: center;
         }
-        body.player #player-modes { display: flex; flex-wrap: wrap; }
+        body.player #player-modes {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+          padding-bottom: 6px;
+          margin-bottom: 6px;
+        }
+        /* Chips: the chosen one filled and outlined, and no box, so all six
+           fit a row where the window is wide enough; the dot follows the
+           name of the rendering on screen. */
+        body.player #player-modes [role="radio"] {
+          flex: 1 1 auto;
+          justify-content: center;
+          gap: 5px;
+          min-width: 44px;
+          padding: 2px 7px;
+          letter-spacing: 0.04em;
+        }
+        body.player #player-modes [role="radio"]::before { display: none; }
+        body.player #player-modes [aria-checked="true"],
+        body.player #player-modes [aria-checked="true"]:hover {
+          background: rgba(232, 226, 214, 0.2);
+          border-color: rgba(232, 226, 214, 0.7);
+        }
+        body.player #player-modes [data-showing]::after { margin-left: 0; }
+        body.player #player-modes .player-the,
+        body.player #player-modes .player-now,
+        body.player #player-heading,
         body.player #player-title,
-        body.player #player-keys { display: none; }
+        body.player #player-keys,
+        body.player #player-season { display: none; }
+        body.player #player-where { display: contents; }
+        body.player #player-scrub { margin-top: 0; height: 48px; --track-top: 22px; }
         #intro { display: none; }
-        body.player #player-scrub,
-        body.player #player-clock { grid-column: auto; }
         body.player #credit,
         body.player #full-entry { bottom: calc(var(--player-height, 0px) + 12px); }
         body.player #overview-entry { bottom: calc(var(--player-height, 0px) + 48px); }
         body.player #asset-state { left: auto; right: 22px; bottom: calc(var(--player-height, 0px) + 84px); }
+      }
+      /* Upright, the scrub takes a row of its own, at the panel's whole
+         width, between the choices in a grid of three and the transport. */
+      @media (orientation: portrait) and (max-width: 600px) {
+        body.player #player {
+          grid-template-columns: repeat(3, minmax(44px, 64px)) 1fr;
+          grid-template-areas:
+            "modes modes modes modes"
+            "scrub scrub scrub scrub"
+            "prev play next clock";
+        }
+        body.player #player-clock { text-align: right; }
+      }
+      /* Too narrow for six in a row: three and three, evenly. */
+      @media (orientation: portrait) and (max-width: 359px) {
+        body.player #player-modes { display: grid; grid-template-columns: repeat(3, 1fr); }
       }
       @media (orientation: portrait) and (max-width: 600px) and (pointer: coarse), (pointer: coarse) and (max-height: 500px) {
         body.player #overview-entry { bottom: calc(var(--player-height, 0px) + 64px); }
@@ -821,12 +1033,12 @@
     <section id="player" hidden>
       <div id="player-heading"></div>
       <div id="player-modes" role="radiogroup"></div>
-      <div id="player-title"></div>
       <button id="player-prev" type="button"></button>
       <button id="player-play" type="button"></button>
       <button id="player-next" type="button"></button>
-      <div id="player-scrub" role="slider" tabindex="0"><div class="fill"></div></div>
-      <div id="player-clock"></div>
+      <div id="player-scrub" role="slider" tabindex="0"></div>
+      <div id="player-where"><span id="player-season"></span><span id="player-clock"></span></div>
+      <div id="player-title"></div>
       <div id="player-keys"></div>
     </section>
     <a id="overview-entry" hidden></a>

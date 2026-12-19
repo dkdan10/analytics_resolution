@@ -151,7 +151,6 @@ import { pinCoordOf } from "./fieldlayer";
 import {
   arrivedThrough, cumulativeByDay, drawActCue, seasonClock,
 } from "./shared";
-import { brushStroke, type Speeds } from "./brush";
 import { canvasAt, crowdOf, CROWD_LAYERS, layerLaid, type Crowd } from "./crowd";
 import type { Frame } from "./types";
 import {
@@ -399,6 +398,7 @@ export function paintStroke(
   r: Regimes,
   tail: Reach = STROKE_START,
   ink = 1,
+  bore = 1,
 ): void {
   const first = s.first[i]!;
   const n = s.count[i]!;
@@ -429,7 +429,9 @@ export function paintStroke(
     // `ink` is ONE_INK's beat-local envelope (default 1 everywhere else): a
     // lone possession at the conserved flow sat within a hair of the plate's
     // black. The segment ceiling still caps it.
-    const rad = seg.rad;
+    // `bore` narrows or widens the filament for a layer whose stroke count
+    // is far from the one the bore was chosen on (default 1 everywhere else).
+    const rad = seg.rad * bore;
     const alpha = Math.min(FILAMENT_ALPHA_CAP, seg.alpha * ink);
 
     const x0 = view.sx(s.x[a]!);
@@ -627,12 +629,23 @@ function drawCompletedPaintStroke(
   }
 }
 
-/** How much wider than the crowd's the one possession's strokes are: alone
- *  on the floor, it is the part a viewer can follow. */
-const ONE_BRUSH = 1.5;
-/** The crowd's strokes are thinner than the one possession's: lines that can
- *  still be told apart where a few cross, and cannot where thousands do. */
-const CROWD_BRUSH = 0.55;
+/** The ink the crowd's strokes carry, against the flow one stroke of the
+ *  paint is tuned for. The night holds about as many strokes as the paint was
+ *  tuned on and takes that flow whole; the season holds ten times as many and
+ *  takes less each, so the floor thickens through the season rather than
+ *  closing over in its first days. */
+const CROWD_INK = { night: 1.2, season: 0.3 } as const;
+/** And how wide, against the paint's own bore. Ten times the strokes at the
+ *  paint's bore close over into flat colour; as threads they stay a tangle. */
+const CROWD_BORE = { night: 0.7, season: 0.45 } as const;
+/** A possession is wet while it is being laid: it goes down at this ink and
+ *  dries to its layer's own by the time its last frame is down, so the ones
+ *  in motion can be picked out over a floor that is already covered. */
+const WET_INK = 4;
+/** The one possession, alone on the floor: the flow is tuned for thousands
+ *  of strokes, and eleven of them at that flow can hardly be seen. */
+const ONE_FLOW = 12;
+const ONE_BORE = 1.4;
 /** How many possessions one cached step of a crowd layer carries. */
 const CROWD_STEP = 32;
 const HAND_CROWD_SPANS = CROWD_SPANS_FROM_ONE;
@@ -661,21 +674,23 @@ function captionBand(f: Frame, y: number, lines: number, alpha: number): void {
  * in the same order, so the picture at an instant does not depend on how the
  * instant was reached.
  */
-function drawCrowdPaint(f: Frame, c: Crowd, sec: number, alpha: number, sp: Speeds): void {
+function drawCrowdPaint(f: Frame, c: Crowd, sec: number, alpha: number, sp: Regimes): void {
   if (alpha <= 0.002) return;
   const { ctx, view, dpr } = f;
   const dw = Math.max(1, Math.round(view.width * dpr));
   const dh = Math.max(1, Math.round(view.height * dpr));
   const geom = `${Math.round(view.width)}x${Math.round(view.height)}|${dpr}`;
-  const canvas = (cx: CanvasRenderingContext2D, cv: number, frames: number): void => {
+  const canvas = (
+    cx: CanvasRenderingContext2D, cv: number, frames: number, ink: number, bore: number,
+  ): void => {
     const from = c.first[cv]!;
     const to = from + c.count[cv]!;
     for (const ballPass of [false, true]) {
       for (let i = from; i < to; i++) {
         if ((c.s.kind[i] === 1) !== ballPass) continue;
-        brushStroke(cx, view, c.s, i,
+        paintStroke(cx, view, c.s, i,
           frames >= c.frames ? WHOLE_STROKE : strokeReach(c.s, i, frames), sp,
-          STROKE_START, CROWD_BRUSH);
+          STROKE_START, ink, bore);
       }
     }
   };
@@ -691,13 +706,16 @@ function drawCrowdPaint(f: Frame, c: Crowd, sec: number, alpha: number, sp: Spee
     const whole = prefixSurface(
       `hand.crowd.${layer}|${assetId(c.s)}|${geom}`, steps, dw, dh, dpr, CROWD_STEP,
       (cx, a, b) => {
-        for (let j = a; j < b; j++) canvas(cx, canvasAt(c, layer, j), c.frames);
+        for (let j = a; j < b; j++) canvas(cx, canvasAt(c, layer, j), c.frames, CROWD_INK[layer], CROWD_BORE[layer]);
       });
     ctx.globalAlpha = Math.min(1, alpha);
     if (whole) ctx.drawImage(whole, 0, 0, view.width, view.height);
     for (let j = steps * CROWD_STEP; j < laid.started; j++) {
       ctx.globalAlpha = Math.min(1, alpha);
-      canvas(ctx, canvasAt(c, layer, j), laid.frames(j));
+      const given = laid.frames(j);
+      const wet = Math.max(0, 1 - given / c.frames) ** 1.5;
+      canvas(ctx, canvasAt(c, layer, j), given,
+        CROWD_INK[layer] + (WET_INK - CROWD_INK[layer]) * wet, CROWD_BORE[layer]);
     }
   }
   ctx.restore();
@@ -1124,14 +1142,10 @@ export function drawHandHand(f: Frame): void {
       // itself, record for record, no double-deposit and no recede.
       const oneFrames = windowOneClipSeconds(st.phase) * gf.hz;
       const clipUpto = Math.min(pos.f1, pos.f0 + oneFrames);
-      // ONE_INK: the beat-local envelope (declared in src/scalars.ts). Full
-      // through the ONE beat, fading out across the game phase as the eased
-      // walk re-lays the same records at the conserved flow, and no boosted
-      // segment survives past the beat it argues.
-      // In the brush: every body and the ball of one play, each stroke
-      // loaded with the zone its player stood in when the shot went up. It
-      // stays on the floor. It is the first paint there, and the night and
-      // the season go over it.
+      // Every body and the ball of one play, in the Hand's own ink at
+      // ONE_FLOW and ONE_BORE so eleven strokes can be read alone. It stays
+      // on the floor: it is the first paint there, and the night and the
+      // season go over it.
       ctx.save();
       ctx.globalAlpha = gEnv;
       for (const ballPass of [false, true]) {
@@ -1140,8 +1154,8 @@ export function drawHandHand(f: Frame): void {
           const at0 = sp.start[i]!;
           if (at0 >= clipUpto) continue;
           if (at0 + sp.dur[i]! <= pos.f0) continue;
-          brushStroke(ctx, view, gm, i, strokeReach(gm, i, clipUpto - at0), r,
-            strokeReach(gm, i, pos.f0 - at0), ONE_BRUSH, strokeReach(gm, i, pos.f1 - at0));
+          paintStroke(ctx, view, gm, i, strokeReach(gm, i, clipUpto - at0), r,
+            strokeReach(gm, i, pos.f0 - at0), ONE_FLOW, ONE_BORE);
         }
       }
       ctx.restore();

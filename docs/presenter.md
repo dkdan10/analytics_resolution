@@ -5,11 +5,13 @@ instant to look at, and in which rendering.
 
 ## Entry points
 
-- A bare `/` opens the player, the public landing page: the full work's own canvas, playing from
-  the prelude's card, with a small panel to pause it, scrub it, step through its stops and pick a
-  rendering, a door to the overview and a door to the full work. A visitor who asks for reduced
-  motion gets it paused. `?experience=player` opens the same, and `&t=`, `&stop=` or `&mode=`
-  beside it choose where it opens.
+- A bare `/` opens the player, the public landing page: the full work's own canvas, playing on
+  the tour from a few seconds into the first season, with a panel to choose the tour or hold one
+  rendering, pause, scrub and step through the stops, a door to the overview and a door to the
+  full work. A visitor who asks for reduced motion gets it paused. `?experience=player` opens the
+  same. Beside it, `&t=` or `&year=` chooses where it opens on the tour; `&mode=<id>` opens with
+  that rendering held, at `&t=` if one is given; and `&stop=<id>` opens at that stop with its
+  rendering held (`window.crest`, which belongs to none, opens on the tour).
 - `?experience=overview` plays the guided overview: a short tour that visits each rendering in
   turn, with a title and a `FULL WORK` link. Escape returns to the player.
 - `?experience=full` plays the complete work without chrome: five passes of the loop, each moving
@@ -33,8 +35,16 @@ the current frame's address to the clipboard.
 Five renderings take turns over the same record. With none pinned, a pass of the loop is a tour:
 the seasons before 2015-16 go four at a time, 2015-16 whole and the seasons after it two at a
 time, each stretch to a different rendering, and the picture dips to the bare court where the
-rendering changes. Each pass moves every stretch on to the next rendering. In the player a
-rendering's name shows the same instant in that rendering.
+rendering changes. Each pass moves every stretch on to the next rendering.
+
+In the player the panel's first group is the choice: TOUR, or one of the five renderings held
+for the whole loop. The one checked is the choice; a dot marks the rendering on screen, and on
+the tour its own row names it too. Only a name changes the rendering: a rendering's name holds
+it at the same instant (from the prelude, at the first season), and TOUR lets the tour go on
+from the same instant. Scrubbing, stepping, the arrows and `home`/`end` on the tour first hold
+the rendering on screen, so they move through time and never change how it is drawn. Pause
+holds nothing. The scrub is one loop: 2015-16 is the marked stretch, the first and last seasons
+are at its ends, and the time and season under the pointer show while it hovers or drags.
 
 - **the plate**: the evidence, every filed coordinate as a mark;
 - **the field**: the same record in the league's own zone colours;
@@ -61,8 +71,11 @@ In the player:
 | `space` | pause or resume (so does a click on the canvas); while one of the panel's controls, a door or the credit's link has keyboard focus, the key is that control's |
 | `←` `→` | back or forward by the scrub's step; with `shift`, by its coarse step |
 | `,` `.` | previous / next stop of the rendering on screen |
-| `h` | the same instant in the next rendering; from the opening card, that rendering's first season |
-| `home` | the start of the pass on screen |
+| `home` `end` | the start / end of the loop |
+| `h` | hold the next rendering at the same instant; from the prelude, at the first season |
+| `t` | back to the tour, from the same instant |
+
+On the tour, every key above that moves the clock first holds the rendering on screen.
 | `escape` | from `?experience=full` or `?experience=overview`, back to the player |
 
 With `?talk` or `?nav`:
