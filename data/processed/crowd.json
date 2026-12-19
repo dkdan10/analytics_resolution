@@ -1,0 +1,66 @@
+{
+  "generated_by": "pipeline/crowd.py",
+  "generated_at": "2026-12-19T02:24:27+00:00",
+  "provenance": {
+    "shots_source": "stats.nba.com shotchartdetail, bulk archive github.com/shufinskiy/nba_data",
+    "sportvu_source": "NBA/STATS SportVU public 2015-16 release, github.com/linouk23/NBA-Player-Movements + mirrors (github.com/sealneaward/nba-movement-data, HF dcayton/nba_tracking_data_15_16)",
+    "license_note": "derived data only; bulk dumps are never committed (see README.md, Data & license)"
+  },
+  "definitions": {
+    "selection": "the game's corroborated shots in ascending anchor residual, ties by ascending tracking event id; each that yields a complete canvas is taken, up to the game's allowance, passing over any whose five seconds overlap a canvas already taken from that game. Complete is the paint's own rule (paint.json:definitions.selection). The allowance is `per_game` for every game and `per_night_game` for the games of `night.date`",
+    "per_game": 4,
+    "per_night_game": 40,
+    "order": "canvases 0 to season_canvases - 1 are the season, day ascending; the rest are the night's further canvases, all on night.day. The night as drawn is those plus the season's canvases of that day",
+    "day": "calendar days since day0, the clock window_measures.bin:day counts on",
+    "treatment": "cut, floored and simplified exactly as the paint (paint.json)",
+    "identity": "none: nothing names a body, a game, an event or a clock. A stroke carries a canvas number, a body slot and a day"
+  },
+  "day0": "2015-10-27",
+  "date_last": "2016-01-23",
+  "night": {
+    "date": "2015-12-05",
+    "day": 39
+  },
+  "games": 632,
+  "games_with_a_canvas": 631,
+  "canvases": 2773,
+  "season_canvases": 2518,
+  "night_extra_canvases": 255,
+  "night_canvases": 295,
+  "days_covered": 85,
+  "strokes": 30552,
+  "vertices": 514615,
+  "painted_frames": 3812669,
+  "arc_tenths_total": 8969577,
+  "seconds_painted": 152506.8,
+  "stroke_seconds": 5.0,
+  "simplify_ft": 0.15,
+  "min_run_frames": 25,
+  "vertices_outside_plate": 21010,
+  "strokes_per_canvas": {
+    "min": 11,
+    "max": 22
+  },
+  "anchor_residual_ft": {
+    "max": 5.94,
+    "max_allowed": 6.0
+  },
+  "files": {
+    "vertices": {
+      "path": "crowd_strokes.bin",
+      "record": "<hhHH",
+      "bytes_per_record": 8,
+      "records": 514615,
+      "bytes": 4116920,
+      "fields": "x, y (tenths, hoop at origin); dt frames; arc tenths"
+    },
+    "index": {
+      "path": "crowd_index.bin",
+      "record": "<IHHBBB",
+      "bytes_per_record": 11,
+      "records": 30552,
+      "bytes": 336072,
+      "fields": "first vertex, count, canvas, kind, body slot, day"
+    }
+  }
+}

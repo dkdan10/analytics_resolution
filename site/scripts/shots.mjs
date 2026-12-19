@@ -12,8 +12,8 @@
  * the same way the purity probe does, so two runs of the same list are
  * comparable frame for frame.
  *
- *   node scripts/shots.mjs --out docs/shots/census \
- *        --shots "census@32,census@152,census@376"
+ *   node scripts/shots.mjs --out docs/shots/ledger \
+ *        --shots "ledger@32,ledger@152,ledger@376"
  *   node scripts/shots.mjs --list prelude          # a named set
  *
  * `--width/--height/--dpr` fix the surface. `--display room` exercises the
@@ -59,8 +59,8 @@ const REPO = resolve(HERE, "..", "..");
 const LISTS = {
   prelude: ["plate@0", "plate@4", "plate@8", "plate@12", "plate@18", "plate@23"],
   cut: ["plate@176.5", "plate@177.4", "plate@177.8", "plate@178", "plate@178.3", "plate@179"],
-  wrap: ["plate@499.98", "plate@0"],
-  hands: ["plate@32", "field@32", "ledger@32", "census@32", "measure@32", "hand@32"],
+  wrap: ["plate@396.98", "plate@0"],
+  hands: ["plate@32", "field@32", "ledger@32", "measure@32", "hand@32"],
 };
 
 function parseArgs(argv) {

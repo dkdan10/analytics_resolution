@@ -20,7 +20,6 @@ import {
   modeAt,
   MODE_IDS,
   MODE_TITLES,
-  passOfMode,
   ROTATION_PASSES,
   rotationModes,
   type ModeId,
@@ -39,23 +38,17 @@ import {
   type StackOps,
 } from "./modes/operations";
 import { fmt, Navigator } from "./navigator";
-import { OVERVIEW_SECONDS, overviewAt } from "./overview";
+import { overviewAt, overviewChapters, overviewSeconds, overviewYears } from "./overview";
 import { makeView } from "./plate";
-import { Player } from "./player";
-import { askAhead, PRELUDE_ENGRAVING, renderTo, type Target } from "./render";
-import {
-  DIRECT_KEYS,
-  entryOf,
-  LANDING,
-  LOOP_END_GUARD_S,
-  toPass,
-  wrapLoop,
-  type Landing,
-} from "./route";
+import { Intro } from "./intro";
+import { Player, PLAYER_OPENING } from "./player";
+import { askAhead, renderTo, type Target } from "./render";
+import { entryOf, LANDING, type Landing } from "./route";
 import { semanticAt, semanticStopById, semanticTime } from "./semantic";
 import { clearAtlas } from "./textatlas";
 import {
   ACT0_SECONDS,
+  OPENING_SECONDS,
   ACT_TITLES,
   buildSchedule,
   CUT_YEAR,
@@ -77,12 +70,13 @@ const contextLabel = document.getElementById("context-label")!;
 const overviewTitle = document.getElementById("overview-title")!;
 const fullEntry = document.getElementById("full-entry") as HTMLAnchorElement;
 const overviewEntry = document.getElementById("overview-entry") as HTMLAnchorElement;
+const playerEntry = document.getElementById("back-entry") as HTMLAnchorElement;
 const playerRoot = document.getElementById("player")!;
 const credit = document.getElementById("credit")!;
 const assetButton = document.getElementById("asset-state") as HTMLButtonElement;
 
 const target: Target = { ctx, view: makeView(1, 1), dpr: 1 };
-let displayProfile: DisplayProfile = "near";
+let displayProfile: DisplayProfile = "room";
 
 interface RenderSurface {
   canvas: HTMLCanvasElement;
@@ -143,8 +137,8 @@ function resize(): void {
  * from there, the way `WINDOW_BEATS` is one definition read by the rail and by
  * the hand. `a` applies all eight at once. Those keys are LIVE ONLY WHILE
  * THE STACK IS PINNED: a key that silently mutates a configuration nothing on
- * screen is showing is worse than no key, and `c` belongs to nobody while THE
- * CENSUS is drawing.
+ * screen is showing is worse than no key, and `c` belongs to nobody while
+ * another rendering is drawing.
  *
  * `cycleMode` and `stack` are passed in rather than reached for, because the
  * rail owns the mode override and the operation mask and there is exactly one
@@ -250,11 +244,12 @@ function bindTalkKeys(
 
 /**
  * The player's keyboard: Space pauses and resumes, the arrows move by the
- * scrub's step (Shift for the coarse one), Home returns to the start of the
- * pass on screen, `,` and `.` step through the stops of the rendering on
- * screen, and `h` shows the same instant in the next rendering, the key the
- * rail cycles its hands with. Here each key answers one press at a time, and
- * a chord is the browser's, as it is on the panel's own controls.
+ * scrub's step (Shift for the coarse one), Home and End go to the loop's
+ * start and end, `,` and `.` step through the stops of the rendering held,
+ * and `h` holds the next rendering at the same instant, the key the rail
+ * cycles its hands with. Only `h` changes the rendering. Here each key
+ * answers one press at a time, and a chord is the browser's, as it is on the
+ * panel's own controls.
  *
  * While one of the panel's controls, a door or the credit's link has focus,
  * Space, Enter, the arrows, Home and End are left to it, as the rail leaves
@@ -283,6 +278,10 @@ function bindPlayerKeys(player: Player): void {
       case "Home":
         e.preventDefault();
         player.home();
+        break;
+      case "End":
+        e.preventDefault();
+        player.end();
         break;
       case ".":
         player.step(true);
@@ -330,36 +329,30 @@ function startSelection(
   return { offset: 0, semanticMode: null };
 }
 
+/** The keys that say when the player opens; `mode` and `ops` say only how. */
+const PLAYER_WHEN_KEYS = ["t", "year", "stop"] as const;
+
 /**
- * Where the player opens, and whether it opens paused.
+ * Where the player opens, what it holds, and whether it opens paused.
  *
- * With no direct key it opens on the prelude's held card, the engraving whole
- * and both lines up. A direct key is honoured as the full work honours it,
- * except that the player pins no hand: an address that names a hand of the
- * rotation is carried to that hand's pass instead, so it opens on that hand at
- * that instant. Any other address keeps its offset, so a time past one loop
- * still selects its pass. A visitor who asks for reduced motion gets a still frame
+ * With no key that names an instant it opens a few seconds into the first
+ * season, where the full work's first frame with shots on it falls. A `t`, a
+ * `year` or a `stop` is honoured as the full work honours it, its offset kept
+ * whole. A stop that belongs to one rendering, or a `mode` that names one of
+ * the five, opens with that rendering held; anything else opens on
+ * `PLAYER_OPENING`. A visitor who asks for reduced motion gets a still frame
  * until they press play, unless the address asks to autoplay.
  */
 function playerStart(
-  schedule: Schedule,
   q: URLSearchParams,
   selection: StartSelection,
-): { offset: number; paused: boolean } {
+): { offset: number; paused: boolean; pinned: ModeId } {
   const paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     && q.get("autoplay") !== "1";
-  if (!DIRECT_KEYS.some((key) => q.has(key))) {
-    return { offset: ACT0_SECONDS * PRELUDE_ENGRAVING, paused };
-  }
   const named = selection.semanticMode ?? q.get("mode");
-  if (!isModeId(named) || !rotationModes().includes(named)) {
-    return { offset: selection.offset, paused };
-  }
-  const local = wrapLoop(selection.offset, schedule.duration);
-  return {
-    offset: toPass(passOfMode(named), local, schedule.duration, LOOP_END_GUARD_S),
-    paused,
-  };
+  const pinned = isModeId(named) && rotationModes().includes(named) ? named : PLAYER_OPENING;
+  const offset = PLAYER_WHEN_KEYS.some((key) => q.has(key)) ? selection.offset : OPENING_SECONDS;
+  return { offset, paused, pinned };
 }
 
 function fmtDuration(seconds: number): string {
@@ -368,8 +361,9 @@ function fmtDuration(seconds: number): string {
 }
 
 /**
- * The doors out of an entry. The overview has one, to the full work; the
- * player has that and one to the overview. A door keeps the display profile
+ * The doors out of an entry. The overview has one to the full work, and one
+ * back to the player that its own branch of `main` opens; the player has
+ * the full work's and one to the overview. A door keeps the display profile
  * when the address named one, so a room setting survives the step through it.
  *
  * The overview words the full work's door as its whole length. The player
@@ -391,7 +385,7 @@ function showDoors(route: Landing, schedule: Schedule, q: URLSearchParams): void
     return;
   }
   open(fullEntry, "full", `FULL WORK · ${ROTATION_PASSES} × ${fmt(schedule.duration)}`);
-  open(overviewEntry, "overview", `${fmtDuration(OVERVIEW_SECONDS)} OVERVIEW`);
+  open(overviewEntry, "overview", `${fmtDuration(overviewSeconds(schedule))} OVERVIEW`);
 }
 
 function setStartup(text: string, state: "loading" | "ready" | "degraded" | "failed"): void {
@@ -481,7 +475,7 @@ async function main(): Promise<void> {
   // function of the same float and the rail keeps scrubbing it. Pinning one is
   // the presenter's affordance, not the gallery's.
   //
-  // AND ONE OF THE SEVEN IDS MAY NOT BE PINNED WITHOUT A RAIL. `?mode=` used to
+  // AND ONE OF THE SIX IDS MAY NOT BE PINNED WITHOUT A RAIL. `?mode=` used to
   // be honoured anywhere, which was harmless while every id named a hand that
   // draws the whole record. THE STACK opens on bare stone and is driven entirely
   // from the rail and the keyboard, neither of which exists on a wall machine —
@@ -491,8 +485,8 @@ async function main(): Promise<void> {
   // A semantic stop is a complete address: it selects both the frame and the
   // hand that makes that frame meaningful. A conflicting legacy `?mode=` may
   // not turn `plate.shell` into a Ledger image at Plate's timestamp.
-  // The player pins no hand: the rotation alone decides which one draws, and a
-  // hand an address names is reached through its pass instead.
+  // The player always holds one of the five, and only its panel changes which
+  // (`playerStart`, below).
   const requested = playerRoute ? null : selection.semanticMode ?? q.get("mode");
   let modeOverride: ModeId | null =
     isModeId(requested) && (interactive || isGalleryMode(requested)) ? requested : null;
@@ -532,17 +526,28 @@ async function main(): Promise<void> {
   let clock: Clock;
   let nav: Navigator | null = null;
   let player: Player | null = null;
+  let intro: Intro | null = null;
   if (overview) {
-    clock = exhibitClock(0);
+    // `t` opens the overview that many of its own seconds in.
+    clock = exhibitClock(Math.max(0, Number(q.get("t")) || 0));
     credit.hidden = false;
     showDoors("overview", schedule, q);
+    intro = new Intro(document.getElementById("intro")!, data, schedule);
     // An overview that is not the landing is a step away from it, through the
     // player's door, and Escape takes the visitor back.
-    if (LANDING !== "overview") returnOnEscape(q, displayProfile);
+    if (LANDING !== "overview") {
+      const home = returnOnEscape(q, displayProfile);
+      playerEntry.href = home;
+      playerEntry.textContent = "← BACK TO THE START";
+      playerEntry.hidden = false;
+    }
   } else if (playerRoute) {
     // The full work's own clock in a visitor's hands: it plays, pauses and
-    // moves, and every frame is drawn by the full work's call below.
-    const start = playerStart(schedule, q, selection);
+    // moves, and every frame is drawn by the full work's call below. The
+    // rendering it holds is this route's `modeOverride`, read by that call on
+    // every frame like any other route's.
+    const start = playerStart(q, selection);
+    modeOverride = start.pinned;
     const tc = new TalkClock(start.offset, start.paused);
     clock = tc;
     const panel = new Player(playerRoot, schedule, data, {
@@ -550,8 +555,13 @@ async function main(): Promise<void> {
       togglePause: () => tc.togglePause(),
       isPaused: () => tc.held,
       position: () => tc.seconds,
+      pinned: () => modeOverride ?? start.pinned,
+      pin: (id) => {
+        modeOverride = id;
+      },
     });
     player = panel;
+    intro = new Intro(document.getElementById("intro")!, data, schedule);
     bindPlayerKeys(panel);
     canvas.addEventListener("click", () => panel.togglePause());
     credit.hidden = false;
@@ -683,7 +693,7 @@ async function main(): Promise<void> {
         // so the gallery behaviour is always one click away. Same function the
         // H key calls.
         cycleMode,
-        // The direct choice: the seven hands as
+        // The direct choice: the six hands as
         // one press each, beside the cycle the muscle memory keeps. Null
         // releases the pin back to the rotation.
         pinMode: (id) => {
@@ -719,14 +729,44 @@ async function main(): Promise<void> {
 
   console.log(`FADEAWAY - ${data.seasons.length} seasons, runtime `
     + `${Math.round(schedule.duration)}s ` + `(Act 0 ${ACT0_SECONDS}s), `
-    + `experience ${overview ? `overview ${OVERVIEW_SECONDS}s` : playerRoute ? "player" : clock.mode}`);
+    + `experience ${overview ? `overview ${overviewSeconds(schedule)}s` : playerRoute ? "player" : clock.mode}`);
 
   const inscriptions = buildInscriptions(data.seasons, schedule);
   let firstFrameComposed = false;
+  /** The rendering the last frame drew, as written to the body for the
+   *  scripts that check the page: what is on screen, read apart from any
+   *  panel that names it. */
+  let shownRendering = "";
+  const witness = (mode: ModeId): void => {
+    if (mode === shownRendering) return;
+    shownRendering = mode;
+    document.body.dataset.rendering = mode;
+  };
+  // The overview meets its seasons faster than the loop does, so it asks for
+  // their shots itself, in the order it will draw them and a few at a time.
+  const overviewYearsInOrder = overview
+    ? [...new Set(overviewChapters(schedule).flatMap((c) => overviewYears(c, schedule)))]
+    : [];
+  let overviewAsked = 0;
+  let overviewShown = "";
+  const askOverviewAhead = (): void => {
+    let waiting = 0;
+    for (let i = 0; i < overviewAsked; i++) {
+      if (!data.residentPoints(overviewYearsInOrder[i]!)) waiting++;
+    }
+    while (waiting < 3 && overviewAsked < overviewYearsInOrder.length) {
+      const year = overviewYearsInOrder[overviewAsked++]!;
+      if (data.residentPoints(year)) continue;
+      data.prefetchPoints(year);
+      waiting++;
+    }
+  };
   const frame = (now: number) => {
     const t = clock.at(now);
     if (overview) {
-      const scored = overviewAt(t, schedule, handNightSeconds);
+      const scored = overviewAt(t, schedule);
+      askOverviewAhead();
+      witness(modeAt(scored.current.time, schedule, scored.current.mode));
       renderTo(
         target, scored.current.time, data, schedule, inscriptions,
         scored.current.mode, false, false, completedStackState(NO_OPS), null, displayProfile,
@@ -750,26 +790,36 @@ async function main(): Promise<void> {
         );
         ctx.restore();
       }
-      overviewTitle.hidden = false;
-      overviewTitle.textContent = scored.title;
+      intro?.update(scored.current.time, scored.current.mode);
+      // The title names the season too: on a narrow screen the title block
+      // that carries it is not shown.
+      const titleYear = scored.section === "chapter" ? stateAt(scored.current.time, schedule).year : null;
+      const titleKey = `${scored.chapter}|${titleYear}`;
+      if (titleKey !== overviewShown) {
+        overviewShown = titleKey;
+        const season = titleYear === null ? null : data.byYear.get(titleYear)?.season ?? String(titleYear);
+        overviewTitle.hidden = false;
+        overviewTitle.textContent = scored.section === "chapter" && scored.current.mode
+          ? `${MODE_TITLES[scored.current.mode].toUpperCase()} · ${season ? `${season} · ` : ""}${scored.words}`
+          : scored.section === "intro" ? `FADEAWAY · ${scored.words}` : scored.words;
+      }
     } else {
       const stack = stackRenderAt(now / 1000);
       renderTo(
         target, t, data, schedule, inscriptions, modeOverride,
         talkMode, wantsNav, stack, null, displayProfile,
       );
+      witness(modeAt(t, schedule, modeOverride));
       // Every route but the overview, from every frame it draws, a held one
       // too: these play the piece in its own order, where the season after
       // this one is the one drawn next unless a presenter or a visitor
       // jumps. On a rail route the hand pinned at this frame names the
-      // window's files, as of this frame. The overview draws its chapters from
-      // across the record and asks for nothing ahead; its intro draws the
-      // prelude, though, so renderTo still builds the first season's layer and
-      // order there, which no overview frame reads: a cost of time and of no
-      // pixel.
+      // window's files, as of this frame. The overview meets its seasons out of
+      // the loop's rhythm and asks for them itself (`askOverviewAhead`).
       askAhead(t, data, schedule, modeOverride);
       nav?.update(t);
       player?.update(t);
+      intro?.update(t, modeOverride);
       if (displayProfile === "room" && !wantsNav && !playerRoute) {
         const st = stateAt(t, schedule);
         const mode = modeAt(t, schedule, modeOverride);
@@ -827,13 +877,14 @@ function wakePointer(): void {
  *  Escape returns to the bare address, and so to `LANDING`: the player, which
  *  binds no Escape of its own. Limited to those routes so a direct address (a
  *  cited frame) keeps behaving as it always did. */
-function returnOnEscape(q: URLSearchParams, display: string): void {
+function returnOnEscape(q: URLSearchParams, display: string): string {
   const home = new URL(location.href);
   home.search = "";
   if (q.get("display")) home.searchParams.set("display", display);
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") location.assign(home.toString());
   });
+  return home.toString();
 }
 
 function fault(err: unknown): void {

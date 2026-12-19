@@ -201,6 +201,131 @@ def m_quarrel_off_plate(d):
     p.write_bytes(bytes(buf))
 
 
+# --- the crowd -----------------------------------------------------------------
+
+_CROWD_IDX = "<IHHBBB"
+_CROWD_VTX = "<hhHH"
+
+
+def _crowd_index(d):
+    p = d / "crowd_index.bin"
+    return p, bytearray(p.read_bytes()), struct.calcsize(_CROWD_IDX)
+
+
+def m_crowd_widen(d):
+    """A byte appended to every index record and the declaration updated to
+    agree with itself: only the pinned layout refuses it."""
+    cj = _load(d, "crowd.json")
+    p, buf, size = _crowd_index(d)
+    out = bytearray()
+    for i in range(len(buf) // size):
+        out += buf[i * size:(i + 1) * size] + b"\x07"
+    p.write_bytes(bytes(out))
+    cj["files"]["index"]["record"] = _CROWD_IDX + "B"
+    cj["files"]["index"]["bytes_per_record"] = size + 1
+    _save(d, "crowd.json", cj)
+
+
+def m_crowd_names_a_game(d):
+    cj = _load(d, "crowd.json")
+    cj["game_id"] = "0021500001"
+    _save(d, "crowd.json", cj)
+
+
+def m_crowd_other_night(d):
+    cj = _load(d, "crowd.json")
+    cj["night"]["date"] = "2015-12-06"
+    _save(d, "crowd.json", cj)
+
+
+def m_crowd_truncate_index(d):
+    _truncate(d, "crowd_index.bin", struct.calcsize(_CROWD_IDX))
+
+
+def m_crowd_truncate_vertices(d):
+    _truncate(d, "crowd_strokes.bin", struct.calcsize(_CROWD_VTX))
+
+
+def m_crowd_gap(d):
+    """The second stroke begins one vertex late: every record is well formed
+    and the index no longer covers the vertex array."""
+    p, buf, size = _crowd_index(d)
+    rec = list(struct.unpack_from(_CROWD_IDX, buf, size))
+    rec[0] += 1
+    rec[1] -= 1
+    struct.pack_into(_CROWD_IDX, buf, size, *rec)
+    p.write_bytes(bytes(buf))
+
+
+def m_crowd_count_off(d):
+    cj = _load(d, "crowd.json")
+    cj["canvases"] += 1
+    _save(d, "crowd.json", cj)
+
+
+def m_crowd_no_ball(d):
+    """The first canvas's ball refiled as one more body."""
+    p, buf, size = _crowd_index(d)
+    for i in range(len(buf) // size):
+        rec = list(struct.unpack_from(_CROWD_IDX, buf, i * size))
+        if rec[2] == 0 and rec[3] == 1:
+            rec[3] = 0
+            struct.pack_into(_CROWD_IDX, buf, i * size, *rec)
+    p.write_bytes(bytes(buf))
+
+
+def _crowd_redate(d, canvas, day):
+    p, buf, size = _crowd_index(d)
+    for i in range(len(buf) // size):
+        rec = list(struct.unpack_from(_CROWD_IDX, buf, i * size))
+        if rec[2] == canvas:
+            rec[5] = day
+            struct.pack_into(_CROWD_IDX, buf, i * size, *rec)
+    p.write_bytes(bytes(buf))
+
+
+def m_crowd_season_out_of_order(d):
+    """The season's first canvas moved to its last day."""
+    _crowd_redate(d, 0, 88)
+
+
+def m_crowd_night_strays(d):
+    """The last canvas, one of the night's own, filed a day late."""
+    cj = _load(d, "crowd.json")
+    _crowd_redate(d, cj["canvases"] - 1, cj["night"]["day"] + 1)
+
+
+def _crowd_vertex(d, at, **change):
+    p = d / "crowd_strokes.bin"
+    buf = bytearray(p.read_bytes())
+    size = struct.calcsize(_CROWD_VTX)
+    x, y, dt, arc = struct.unpack_from(_CROWD_VTX, buf, at * size)
+    v = {"x": x, "y": y, "dt": dt, "arc": arc, **change}
+    struct.pack_into(_CROWD_VTX, buf, at * size, v["x"], v["y"], v["dt"], v["arc"])
+    p.write_bytes(bytes(buf))
+
+
+def m_crowd_short_arc(d):
+    """A span said to have covered no distance between two different places."""
+    _crowd_vertex(d, 1, arc=0, x=250, y=400)
+
+
+def m_crowd_impossible_speed(d):
+    """A span said to have covered a mile in one frame."""
+    _crowd_vertex(d, 1, arc=60000, dt=1)
+
+
+def m_crowd_long_stroke(d):
+    """One span given ten more seconds than its canvas holds."""
+    size = struct.calcsize(_CROWD_VTX)
+    x, y, dt, arc = struct.unpack_from(_CROWD_VTX, (d / "crowd_strokes.bin").read_bytes(), size)
+    _crowd_vertex(d, 1, dt=dt + 250, arc=max(arc, 1))
+
+
+def m_zero_crowd(d):
+    _zero(d, "crowd_strokes.bin")
+
+
 def m_zero_slate(d):
     _zero(d, "slate_strokes.bin")
 
@@ -511,6 +636,94 @@ def m_truncate_points_day(d):
     _truncate(d, "points_by_day/season_2015.bin", DAY_POINT_DTYPE.itemsize)
 
 
+def _ledger_tight_day(d, ld):
+    """A row of the ledger's calendar whose total is exactly the floor's that
+    day: a day the halfcourt dropped nothing from, where one shot fewer is one
+    too few."""
+    import numpy as np  # noqa: PLC0415
+
+    from aggregate import DAY_POINT_DTYPE  # noqa: PLC0415
+
+    rec = np.frombuffer((d / "points_by_day" / "season_2015.bin").read_bytes(),
+                        dtype=DAY_POINT_DTYPE)
+    floor = np.bincount(rec["day"].astype(np.int64), weights=rec["n"].astype(np.float64))
+    for i, day in enumerate(ld["days"]):
+        if sum(ld["counts"][i]) == int(floor[day]):
+            return i
+    raise RuntimeError("no day of the window season is free of dropped shots")
+
+
+def m_ledger_days_rename(d):
+    """One shot on one day moved from the head description to the second.
+
+    Every day still holds the shots it held, so only the per-phrase sum against
+    the season's own tally can see it - and it must, or the table's counts are
+    the artifact's word and nothing more.
+    """
+    ld = _load(d, "ledger_days.json")
+    i = next(k for k, r in enumerate(ld["counts"]) if r[0] > 0)
+    ld["counts"][i][0] -= 1
+    ld["counts"][i][1] += 1
+    _save(d, "ledger_days.json", ld)
+
+
+def m_ledger_days_window_end(d):
+    """The window declared a day longer than the corpus's own last date."""
+    ld = _load(d, "ledger_days.json")
+    ld["window_last_day"] += 1
+    ld["window_days"] += 1
+    _save(d, "ledger_days.json", ld)
+
+
+def m_ledger_days_redated(d):
+    """One shot moved to another day, its description kept.
+
+    Every phrase still sums to the season's tally, so the first check is blind
+    to it. The day it left now files fewer descriptions than the floor holds
+    shots, which is the only place the move shows.
+    """
+    ld = _load(d, "ledger_days.json")
+    i = _ledger_tight_day(d, ld)
+    j = next(k for k, v in enumerate(ld["counts"][i]) if v > 0)
+    other = i + 1 if i + 1 < len(ld["days"]) else i - 1
+    ld["counts"][i][j] -= 1
+    ld["counts"][other][j] += 1
+    _save(d, "ledger_days.json", ld)
+
+
+def m_ledger_days_sample_shift(d):
+    """The sample's days rotated one place against the sample's shots.
+
+    Every day in the list is still a day the season played and the list is
+    still the sample's length: only the binding of each shot to a coordinate
+    filed on its own day can tell that the days belong to other shots.
+    """
+    ld = _load(d, "ledger_days.json")
+    ld["sample_day"] = ld["sample_day"][1:] + ld["sample_day"][:1]
+    _save(d, "ledger_days.json", ld)
+
+
+def m_ledger_days_unplaced_redated(d):
+    """One unplaced shot counted a day late, the season's pile the same size.
+
+    The days still sum to the sentinel's own count, so nothing that compares
+    totals can see it: only each day held to the points filed on the pile's
+    coordinate that day can.
+    """
+    ld = _load(d, "ledger_days.json")
+    i = next(k for k, v in enumerate(ld["unplaced"][:-1]) if v > 0)
+    ld["unplaced"][i] -= 1
+    ld["unplaced"][i + 1] += 1
+    _save(d, "ledger_days.json", ld)
+
+
+def m_ledger_days_one_moved(d):
+    """The one possession's row filed a foot and a half from where it is."""
+    ld = _load(d, "ledger_days.json")
+    ld["one"]["x"] += 15
+    _save(d, "ledger_days.json", ld)
+
+
 def m_approach_999(d):
     """Every approach sample set to 999 ft.
 
@@ -589,7 +802,7 @@ def m_season_share(d):
 def m_filing_drop(d):
     """One category loses its place.
 
-    THE CENSUS strikes a word for every category it names, so a missing place is
+    the filing strikes a word for every category it names, so a missing place is
     a word with nowhere to go - and the renderer would simply not draw it, which
     on a floor of fifty-three ticks nobody would notice.
     """
@@ -651,7 +864,7 @@ def m_filing_count(d):
 def m_filing_backcourt(d):
     """The backcourt categories are dragged onto the plate.
 
-    Their landing beyond the halfcourt is measured and is the census's footer
+    Their landing beyond the halfcourt is measured and is the filing's footer
     line. Pulled inside, the plate would silently claim to hold a region the
     record puts off it.
     """
@@ -666,7 +879,7 @@ def m_filing_backcourt(d):
 
 
 def m_covering_90_split(d):
-    """THE LEDGER's label budget stops being THE CENSUS's DESCRIPTION budget.
+    """THE LEDGER's label budget stops being the filing's DESCRIPTION budget.
 
     Two hands reading one measurement is the whole reason `covering_90pct`
     generalises `words_covering_90pct` instead of sitting beside it. Split them
@@ -735,7 +948,7 @@ def m_place_offplate(d):
     """An on-plate category is filed beyond the halfcourt.
 
     The mirror of filing-backcourt: Mid-Range at 45 ft would put a word the
-    census strikes on ground the plate does not hold.
+    filing strikes on ground the plate does not hold.
     """
     s = _load(d, "seasons.json")
     _season_row(s, 2015)["classification_place"]["ZONE"]["Mid-Range"]["dist_ft"] = 45.0
@@ -768,7 +981,7 @@ def m_taxonomy_title(d):
 def m_taxonomy_column(d):
     """A taxonomy's database column drifts from the one the vocabulary counts.
 
-    The titles still agree, but the column the census cites is no longer the
+    The titles still agree, but the column the filing cites is no longer the
     column the vocabulary was measured over.
     """
     s = _load(d, "seasons.json")
@@ -792,7 +1005,7 @@ def m_schedule_missing(d):
     """A taxonomy vanishes from the filing schedule entirely.
 
     AREA is filed by exactly three seasons; refile all three by TYPE and the
-    census never shows one of the record's six readings across the whole loop.
+    filing never shows one of the record's six readings across the whole loop.
     """
     s = _load(d, "seasons.json")
     for year in (2004, 2012, 2020):
@@ -1028,27 +1241,6 @@ def m_corroboration_scope(d):
     _save(d, "window.json", w)
 
 
-def m_readme_figure(d):
-    """A figure in README.md drifting from its own artifact.
-
-    The README is the file the public repository opens on, so every figure it
-    states is a claim held to the artifact that owns it; this is what one of
-    them going stale looks like.
-    """
-    p = d / "README.md"
-    p.write_text(p.read_text().replace("out of all 632 games", "out of all 640 games"))
-
-
-def m_readme_attempts(d):
-    """The README's headline attempt count drifting from the season table.
-
-    The lede states the corpus size; the claim aggregates it from seasons.json
-    at check time, so a hand-edited total goes red here.
-    """
-    p = d / "README.md"
-    p.write_text(p.read_text().replace("5,933,691 regular-season", "5,933,690 regular-season"))
-
-
 def _reword_readme(d, pattern, repl):
     """Rewrite one passage of the README copy, wherever its lines happen to wrap.
 
@@ -1062,24 +1254,49 @@ def _reword_readme(d, pattern, repl):
     p.write_text(text)
 
 
+def m_readme_figure(d):
+    """A figure in README.md drifting from its own artifact.
+
+    The README is the file the public repository opens on, so every figure it
+    states is a claim held to the artifact that owns it; this is what one of
+    them going stale looks like. RELATIVE: whatever game count the passage
+    states, eight more.
+    """
+    _reword_readme(d, r"(all\s+)(\d+)(\s+games)",
+                   lambda m: f"{m.group(1)}{int(m.group(2)) + 8}{m.group(3)}")
+
+
+def m_readme_attempts(d):
+    """The README's headline attempt count drifting from the season table.
+
+    The lede states the corpus size; the claim aggregates it from seasons.json
+    at check time, so a hand-edited total goes red here. RELATIVE: one fewer
+    than whatever the lede states.
+    """
+    def less_one(m):
+        return f"{int(m.group(1).replace(',', '')) - 1:,}{m.group(2)}"
+
+    _reword_readme(d, r"(\d{1,3}(?:,\d{3}){2,})(\s+regular-season)", less_one)
+
+
 def m_readme_drift_share(d):
     """A README percentage one point away from the season table.
 
-    RELATIVE: whatever 1996-97's mid-range share the sentence states, one point
+    RELATIVE: whatever 1996-97's mid-range share the README states, one point
     less. A re-measured season moves the README and this case with it, rather
     than leaving a hard-coded string that no longer matches anything.
     """
-    _reword_readme(d, r"(falls from\s+)(\d+\.\d)(%\s+of attempts in 1996-97)",
-                   lambda m: f"{m.group(1)}{float(m.group(2)) - 1:.1f}{m.group(3)}")
+    _reword_readme(d, r"(\d+\.\d)(%\s+of attempts)",
+                   lambda m: f"{float(m.group(1)) - 1:.1f}{m.group(2)}")
 
 
-def m_readme_reworded(d):
-    """A gated figure reworded out of the README rather than corrected.
+def m_readme_dropped(d):
+    """A gated figure dropped from the README rather than corrected.
 
-    The number is gone, so nothing is wrong with it; the claim fails because
-    the sentence it is held to no longer exists.
+    The words around a figure may change freely; the figure itself may not
+    disappear, or the README stops saying what the artifact says.
     """
-    _reword_readme(d, r"a median\s+\d+\.\d+\s+ft apart", "a median few feet apart")
+    _reword_readme(d, r"\d+\.\d+\s+ft\b", "few feet")
 
 
 def m_palette_collide(d):
@@ -1441,6 +1658,26 @@ def m_paint_coincident(d):
     (d / "paint_strokes.bin").write_bytes(bytes(vraw))
 
 
+def m_paint_teams_shuffled(d):
+    """The body slots no longer split into the two teams.
+
+    The site draws slots 0-4 and 5-9 as the two sides. Every body slot is turned
+    by two, which keeps eleven strokes and ten distinct slots per canvas - so
+    every count and continuity check still passes - while putting two of each
+    team among the other's five.
+    """
+    p = _load(d, "paint.json")
+    rec = p["files"]["index"]["record"]
+    size = struct.calcsize(rec)
+    raw = bytearray((d / "paint_index.bin").read_bytes())
+    for i in range(len(raw) // size):
+        s = list(struct.unpack_from(rec, raw, i * size))
+        if s[3] == 0:
+            s[4] = (s[4] + 2) % 10
+            struct.pack_into(rec, raw, i * size, *s)
+    (d / "paint_index.bin").write_bytes(bytes(raw))
+
+
 def m_paint_shipped_min(d):
     """A shipped canvas whose two closest bodies sat inside the rule.
 
@@ -1507,7 +1744,7 @@ CASES = [
     # --- the filing: places are load-bearing geometry -------------------------
     Case("filing-drop", ["filing"],
          "every category the tally counts has a place, and no place has no category",
-         m_filing_drop, "a category with no place is a word the census silently does not strike"),
+         m_filing_drop, "a category with no place is a word the filing silently does not strike"),
     Case("filing-zero", ["filing"], "every zone's mean distance sits inside its own zone",
          m_filing_zero, "a zero-filled artifact strikes every word on the hoop"),
     Case("filing-mirror", ["filing"],
@@ -1522,7 +1759,7 @@ CASES = [
          m_filing_backcourt,
          "the plate would claim to hold ground the record puts beyond it"),
     Case("covering-90-split", ["filing"],
-         "the ledger's label budget is the census's DESCRIPTION budget",
+         "the ledger's label budget is the filing's DESCRIPTION budget",
          m_covering_90_split, "two hands stop reading one measurement"),
 
     # --- the filing's place, taxonomy and schedule gates ----------------------
@@ -1547,7 +1784,7 @@ CASES = [
          m_taxonomy_title, "a title renamed out from under its own tallies"),
     Case("taxonomy-column", ["filing"],
          "those columns are the ones the vocabulary counts",
-         m_taxonomy_column, "the census citing a column the vocabulary never measured"),
+         m_taxonomy_column, "the filing citing a column the vocabulary never measured"),
     Case("schedule-rule", ["filing"],
          "the filing schedule is the rule it says it is",
          m_schedule_rule, "two cycling seasons swapped against the stated rule"),
@@ -1632,9 +1869,9 @@ CASES = [
          "every gated README claim is what the artifact says",
          m_readme_drift_share, "a README percentage a point away from the season table",
          scope="repo"),
-    Case("readme-reworded", ["readme"],
+    Case("readme-dropped", ["readme"],
          "every gated README claim is what the artifact says",
-         m_readme_reworded, "a gated figure reworded away instead of corrected",
+         m_readme_dropped, "a gated figure dropped from the README instead of corrected",
          scope="repo"),
 
     # --- the palette: the claim, and the values it is about -------------------
@@ -1699,6 +1936,24 @@ CASES = [
     Case("truncate-points-day", ["shot_artifacts"],
          "points_by_day is filed in its fold order, whole records",
          m_truncate_points_day, "a record lost off the season's tail"),
+    Case("ledger-days-rename", ["ledger_days"],
+         "the ledger's days sum to the season's own descriptions",
+         m_ledger_days_rename, "one shot filed under another phrase, every day's total intact"),
+    Case("ledger-days-window-end", ["ledger_days"],
+         "the ledger's days are the window's own calendar",
+         m_ledger_days_window_end, "a window one day longer than the corpus"),
+    Case("ledger-days-redated", ["ledger_days"],
+         "each day's descriptions stand on that day's points",
+         m_ledger_days_redated, "one shot moved to another day, every phrase's sum intact"),
+    Case("ledger-days-unplaced-redated", ["ledger_days"],
+         "the unplaced pile's days are the points filed on its coordinate",
+         m_ledger_days_unplaced_redated, "one unplaced shot counted a day late, the pile's total intact"),
+    Case("ledger-days-sample-shift", ["ledger_days"],
+         "every sample shot's day is a day the calendar files it on",
+         m_ledger_days_sample_shift, "the right days attached to the wrong shots"),
+    Case("ledger-days-one-moved", ["ledger_days"],
+         "the one possession's row is the record's, where the game says it is",
+         m_ledger_days_one_moved, "a row that is not the possession's, a foot and a half off"),
     Case("unknown-file", ["inventory"], "no unknown file has appeared under data/processed/",
          m_unknown_file, "an undeclared artifact - the hook the deploy allowlist hangs off"),
 
@@ -1755,6 +2010,9 @@ CASES = [
          m_offset_direct_search, "445 games decided on a vector where zero could not lose"),
     Case("paint-coincident", ["paint"], "no canvas draws two bodies inside one coordinate quantum",
          m_paint_coincident, "Rule 7: one detection painted twice, perfectly continuous"),
+    Case("paint-teams-shuffled", ["paint"],
+         "no canvas files the shot's nearest defender among the shooter's own five",
+         m_paint_teams_shuffled, "the players drawn on the wrong sides, every count intact"),
     Case("paint-shipped-min", ["paint"],
          "no shipped canvas holds two bodies closer than the rule allows",
          m_paint_shipped_min, "Rule 7 at the precision it was measured at"),
@@ -1797,6 +2055,42 @@ CASES = [
          m_quarrel_scope, "wall text drifting from the artifact it rides in"),
 
     # --- THE SLATE, the night's artifact --------------------------------------
+    Case("crowd-widen", ["crowd"], "the crowd's records are the pinned ones",
+         m_crowd_widen, "a byte of identity appended to every crowd index record"),
+    Case("crowd-names-a-game", ["crowd"], "the crowd names no player, game, event or clock",
+         m_crowd_names_a_game, "a game id written into the crowd's summary"),
+    Case("crowd-other-night", ["crowd"],
+         "the crowd's night and day zero are the slate's and the corpus's",
+         m_crowd_other_night, "the crowd's night moved a day off the slate's"),
+    Case("crowd-truncate-index", ["crowd"], "crowd_index.bin holds the stroke count it declares",
+         m_crowd_truncate_index, "one stroke shaved off the end of the crowd"),
+    Case("crowd-truncate-vertices", ["crowd"],
+         "crowd_strokes.bin holds the vertex count it declares",
+         m_crowd_truncate_vertices, "one vertex shaved off the end of the crowd"),
+    Case("crowd-gap", ["crowd"], "the crowd's index partitions its vertex array",
+         m_crowd_gap, "a stroke that begins one vertex late"),
+    Case("crowd-count-off", ["crowd"], "the crowd's canvas counts are the bytes' own",
+         m_crowd_count_off, "one more canvas declared than the bytes hold"),
+    Case("crowd-no-ball", ["crowd"],
+         "every canvas of the crowd has the ball, at least ten bodies and one day",
+         m_crowd_no_ball, "a canvas whose ball was refiled as a body"),
+    Case("crowd-season-out-of-order", ["crowd"],
+         "the season's canvases are filed in the order of their days",
+         m_crowd_season_out_of_order, "the first canvas dated after all the rest"),
+    Case("crowd-night-strays", ["crowd"],
+         "the canvases after the season's are all the night's, and the night's count is the bytes'",
+         m_crowd_night_strays, "one of the night's canvases filed a day late"),
+    Case("crowd-short-arc", ["crowd"],
+         "no crowd chord outruns its own arc beyond the storage quantum",
+         m_crowd_short_arc, "a span with no arc between two places"),
+    Case("crowd-impossible-speed", ["crowd"], "no crowd span implies an impossible speed",
+         m_crowd_impossible_speed, "a mile in one frame"),
+    Case("crowd-long-stroke", ["crowd"],
+         "no crowd stroke runs longer than the canvas it belongs to",
+         m_crowd_long_stroke, "ten seconds added to a five-second canvas"),
+    Case("zero-crowd", ["crowd"],
+         "the shipped bytes reproduce the crowd's declared arc and painted frames",
+         m_zero_crowd, "the crowd's vertices zeroed in place"),
     Case("delete-slate", ["inventory"], "every required artifact is present",
          _delete("slate_strokes.bin"), "the night's paths, deleted whole"),
     Case("zero-slate", ["slate"],

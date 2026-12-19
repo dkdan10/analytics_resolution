@@ -1,19 +1,13 @@
 /**
  * The disclosure, rendered from the register.
  *
- * The third rule (docs/verification.md) ends "authored scalars must be named, isolated AND
- * DISCLOSED". A frozen manifest in a TypeScript file satisfies the first two
- * and none of the third — nobody reading the piece can open src/scalars.ts.
+ * Generates docs/material-scalars.md from site/src/scalars.ts, so the authored
+ * constants the register declares can be read without opening the source. The
+ * page is GENERATED and never edited by hand: run this after changing the
+ * register and commit both together.
  *
- * So this generates docs/material-scalars.md from the register itself. It is
- * GENERATED and never edited: the alternative is the same content maintained in
- * two places, which is precisely how a number in this project goes stale.
- *
- * `npm run build` regenerates it and fails if the committed copy has drifted,
- * so a scalar cannot change without its disclosure changing in the same commit.
- *
- * Usage: npm run disclose          rewrite the page
- *        npm run disclose -- --check   fail if the committed page is stale
+ * Usage: npm run disclose             rewrite the page
+ *        npm run disclose -- --check  exit 1 if the page on disk is stale (not run by any script)
  */
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -23,23 +17,6 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(here, "../src/scalars.ts");
 const OUT = resolve(here, "../../docs/material-scalars.md");
-const CHECKER = resolve(here, "check-numbers.mjs");
-
-/**
- * Which files pass 3 actually reaches, read out of the checker itself.
- *
- * Never restated. The line this feeds once hardcoded five module names and fell
- * seven entries stale — in the one script whose entire purpose is to stop
- * a disclosure drifting from the thing it discloses. Parsed rather than imported
- * because check-numbers.mjs runs its whole check on import.
- */
-async function markLayers() {
-  const src = await readFile(CHECKER, "utf8");
-  const block = src.match(/const MARK_LAYERS = \[([\s\S]*?)\n\];/);
-  if (!block) throw new Error("disclose: cannot find MARK_LAYERS in check-numbers.mjs");
-  return [...block[1].matchAll(/^\s*\/\^(.+?)\$\/,\s*$/gm)]
-    .map((m) => m[1].replace(/\\/g, ""));
-}
 
 /** Load the register. Same two-step the zone gate uses: Node strips types on
  *  its own from 23 on, and vite already brings esbuild for anything older, so
@@ -66,11 +43,11 @@ const CLASS_NOTE = {
     "the floor, the rule book, or physics. Not chosen, and not measurable from " +
     "the shot record.",
   authored:
-    "nobody measured it. It is a decision, and the register is the only place " +
-    "in the piece one may be written down.",
+    "nobody measured it. It is a decision, written down here with what it " +
+    "controls.",
 };
 
-function render(scalars, layers) {
+function render(scalars) {
   const rows = Object.entries(scalars);
   const byClass = { measured: [], geometry: [], authored: [] };
   for (const [name, e] of rows) byClass[e.class].push([name, e]);
@@ -85,11 +62,13 @@ function render(scalars, layers) {
   );
   out.push("");
   out.push(
-    "Grain is a measurement, not a mood. Every material property of a mark in " +
-      "FADEAWAY — its radius, stroke width, opacity, colour, bead count, " +
-      "pooling, falloff or tone — derives from a measured property of the " +
-      "record. Where one genuinely cannot be measured, it is named here, in " +
-      "one place, with what it controls.",
+    "Grain is a measurement, not a mood: what varies in a mark from era to era " +
+      "comes from a measured property of that era's record. The constants that " +
+      "turn a measurement into a mark — its radius, stroke width, opacity, " +
+      "colour, bead count, pooling, falloff or tone — are listed here as " +
+      "`site/src/scalars.ts` declares them, each with what it controls. The page " +
+      "lists what the register declares; nothing checks that it is every " +
+      "constant a renderer uses.",
   );
   out.push("");
   out.push(
@@ -97,16 +76,6 @@ function render(scalars, layers) {
       `${byClass.measured.length} measured, ${byClass.geometry.length} geometry, ` +
       `${byClass.authored.length} authored.`,
   );
-  out.push("");
-  // DERIVED FROM THE LIST ITSELF, never restated. This sentence hardcoded five
-  // module names and went stale seven entries ago — in a file whose whole job is
-  // to keep a disclosure from drifting from what it describes.
-  out.push(
-    `A renderer in the mark layers — ${layers.map((f) => `\`${f}\``).join(", ")}` +
-      " — may not write a material number inline; `npm run check:numbers` fails " +
-      "the build if one appears.",
-  );
-
   for (const cls of ["measured", "geometry", "authored"]) {
     const list = byClass[cls];
     if (!list.length) continue;
@@ -126,7 +95,7 @@ function render(scalars, layers) {
 }
 
 const { SCALARS } = await loadScalars();
-const page = render(SCALARS, await markLayers());
+const page = render(SCALARS);
 const check = process.argv.includes("--check");
 
 let current = null;
@@ -139,10 +108,7 @@ try {
 if (check) {
   if (current !== page) {
     console.error(
-      "disclose: docs/material-scalars.md is stale.\n" +
-        "  A material scalar changed and its disclosure did not. Run `npm run disclose`\n" +
-        "  and commit the result alongside the change (rule 3, docs/verification.md: named, isolated\n" +
-        "  AND disclosed).",
+      "disclose: docs/material-scalars.md is stale. Run `npm run disclose` and commit the result.",
     );
     process.exit(1);
   }

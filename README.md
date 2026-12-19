@@ -40,7 +40,7 @@ smoothing it over, and the companion paper argues what it means.
   holds each season's mid-range and three-point shares to a frozen reference table, decodes
   every shipped binary and recomputes its published statistics from the bytes, and holds every
   figure in this README to the artifact it came from. A fault-injection catalogue seeds defects into copies of the
-  artifacts and documents, and each of 121 seeded defects must fail the specific check that
+  artifacts and documents, and each seeded defect must fail the specific check that
   owns it. The Python and TypeScript sides share one committed fixture for the league's zone map
   and one declared byte layout per binary format. CI runs the gate, the window-stage
   fixtures, the hero-caliper check and the gated build on every push to master and every pull
@@ -94,13 +94,20 @@ checks it could not run and verifies everything else.
 
 ## The piece
 
-Six renderings take turns over the same record, one per pass of the loop: the plate (evidence),
-the field (the league's own colours), the ledger (its words), the census (its counts), the
-measure (closest-defender distance, made in front of you) and the hand (paint, whose strokes
-are real player trajectories). What varies from era to era is measured from that era's
-archive; the constants that turn a measurement into a mark are authored, and each is named in
-[docs/material-scalars.md](docs/material-scalars.md). Viewer entry points, presenter controls
-and the URL grammar are in [docs/presenter.md](docs/presenter.md).
+Five renderings draw the same record, and the player holds whichever one you choose for the
+whole loop: the plate (evidence), the field (the league's own colours), the ledger (its words,
+counted in a table beside the court), the measure (closest-defender distance, made in front of
+you) and the hand (paint, whose strokes are real player trajectories). In 2015-16 each of them
+builds the same way, from one possession to a night of them to the season, and is meant to get
+harder to read as it goes: the plate is struck with each path, the hand is painted over stroke
+on stroke, the field's players are lights in the colour of the zone they stand in. The short
+overview is one fast pass along the loop that changes rendering as it goes: a season arriving,
+the seasons before the cameras as a time-lapse, 2015-16 from one possession to the season, then
+the seasons since. What varies from era to era is measured from that era's
+archive; the constants that turn a measurement into a mark are authored, and
+[docs/material-scalars.md](docs/material-scalars.md) lists the ones the scalar register declares.
+Viewer entry points, presenter controls and the URL grammar are in
+[docs/presenter.md](docs/presenter.md).
 
 The companion paper, *CONTESTED: How Data Is Defined, Gathered, and Owned*, was written for
 the course Theories, Methods, and Experiments in Art and AI. Its argument: an NBA
@@ -112,7 +119,8 @@ anyone outside could re-derive a tracking number closed when the public optical 
 
 ```
 pipeline/          acquisition, aggregation, the gate and its defect catalogue, the tracking
-                   window, the paint, the slate, the game, the cited facts, the palette measurement
+                   window, the paint, the slate, the game, the crowd of possessions, the cited
+                   facts, the palette measurement
 data/processed/    committed derived JSON summaries and fixed-width binaries
 site/              the renderer: Vite + TypeScript, Canvas 2D, one requestAnimationFrame loop
 docs/              presenter notes, verification notes, the generated scalar disclosure

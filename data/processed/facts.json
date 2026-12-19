@@ -1,6 +1,6 @@
 {
   "generated_by": "pipeline/facts.py",
-  "generated_at": "2026-10-11T20:00:06+00:00",
+  "generated_at": "2026-12-18T21:05:04+00:00",
   "provenance": {
     "shots_source": "stats.nba.com shotchartdetail, bulk archive github.com/shufinskiy/nba_data",
     "sportvu_source": "NBA/STATS SportVU public 2015-16 release, github.com/linouk23/NBA-Player-Movements + mirrors (github.com/sealneaward/nba-movement-data, HF dcayton/nba_tracking_data_15_16)",
@@ -100,15 +100,15 @@
       "from": "window.json:corpus date span / 7"
     },
     "loop.seconds": {
-      "value": 500,
-      "from": "site/src/timeline.ts: ACT0_SECONDS 24 + 29 x SEASON_SECONDS 11 + WINDOW_SECONDS 150 + CODA_SECONDS 7, over seasons.json's 30 seasons"
+      "value": 397,
+      "from": "site/src/timeline.ts: ACT0_SECONDS 8 + 29 x SEASON_SECONDS 8 + WINDOW_SECONDS 150 + CODA_SECONDS 7, over seasons.json's 30 seasons"
     },
     "loop.clock": {
-      "value": "8:20",
+      "value": "6:37",
       "from": "facts.json:derived.loop.seconds, as m:ss"
     },
     "loop.window_share": {
-      "value": 0.3,
+      "value": 0.3778,
       "from": "site/src/timeline.ts:WINDOW_SECONDS / facts.json:derived.loop.seconds"
     },
     "season.games_full": {

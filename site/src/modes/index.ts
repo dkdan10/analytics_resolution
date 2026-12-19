@@ -1,8 +1,7 @@
 /** Hand dispatch, and the rotation. */
 
 import type { WindowAsset } from "../data";
-import { passAt, type Schedule } from "../timeline";
-import { drawCensusHand } from "./census";
+import type { Schedule } from "../timeline";
 import { drawFieldHand } from "./field";
 import { drawHandHand } from "./hand";
 import { drawLedgerHand } from "./ledger";
@@ -18,29 +17,28 @@ const HANDS: Record<ModeId, Hand> = {
   plate: drawPlateHand,
   field: drawFieldHand,
   ledger: drawLedgerHand,
-  census: drawCensusHand,
   measure: drawMeasureHand,
   hand: drawHandHand,
   stack: drawStackHand,
 };
 
 /**
- * Rotation order: evidence, then the league's colours, then its words, then
- * its count, then the one measure anyone outside could ever make — and last
- * the paint, which is the only hand that draws what the record did NOT keep.
+ * The order of the renderings: evidence, then the league's colours, then its
+ * words and their count, then the one measure anyone outside could ever make,
+ * and last the paint, which is the only one that draws what the record did
+ * not keep. Each pass of the loop is one of them, in this order, and the
+ * player lists them in this order.
  *
- * SIX, AND THE SEVENTH ID IS DELIBERATELY ABSENT. THE STACK is in `MODE_IDS`
- * because a presenter can pin it; it is not here because the gallery may not
- * arrive at it. Two reasons, and the second is the load-bearing one. `modeAt`
- * derives the hand from `passAt(t) % ROTATION.length`, so adding an entry
- * re-maps which hand every instant in the loop belongs to — every committed
- * purity and perf sweep is indexed by that mapping. And THE STACK opens on bare
- * stone by design: with no rail and no keyboard it would never leave it.
+ * THE STACK is in `MODE_IDS` because a presenter can pin it. It is not here
+ * because no pass may arrive at it: it opens on bare stone by design, and
+ * with no rail and no keyboard it would never leave it.
  */
-const ROTATION: ModeId[] = ["plate", "field", "ledger", "census", "measure", "hand"];
-/** The full work is one complete pass of the loop per hand, in rotation order. */
+const ROTATION: ModeId[] = ["plate", "field", "ledger", "measure", "hand"];
+/** The full work is one pass of the loop per rendering, in this order: each
+ *  pass draws every season, first to last, in one of them. */
 export const ROTATION_PASSES = ROTATION.length;
-/** The pass that draws this hand; negative for THE STACK, which no pass draws. */
+/** The pass that draws this rendering; negative for THE STACK, which no pass
+ *  draws. */
 export function passOfMode(id: ModeId): number {
   return ROTATION.indexOf(id);
 }
@@ -59,16 +57,17 @@ export function isGalleryMode(id: ModeId): boolean {
 }
 
 /**
- * The hand for a given moment.
+ * The rendering for a given moment.
  *
- * With no override, each pass of the loop draws the same record differently: a
- * visitor who stays one pass sees one rendering, one who stays longer sees the
- * others and learns that none of them is the record. Because it is derived from
- * `t` rather than held, seeking and scrubbing keep working untouched.
+ * With no override, each pass of the loop draws the whole record in one
+ * rendering, and the next pass in the next: a visitor who stays one pass sees
+ * one, one who stays longer sees the same seasons drawn another way, and
+ * learns that none of them is the record. Because it is derived from `t`
+ * rather than held, seeking and scrubbing keep working untouched.
  */
 export function modeAt(t: number, schedule: Schedule, override: ModeId | null): ModeId {
   if (override) return override;
-  return ROTATION[passAt(t, schedule) % ROTATION.length]!;
+  return ROTATION[Math.floor(Math.max(0, t) / schedule.duration) % ROTATION.length]!;
 }
 
 export function drawHand(mode: ModeId, f: Frame): void {
@@ -97,12 +96,11 @@ export function drawHand(mode: ModeId, f: Frame): void {
  * order.
  */
 const WINDOW_READS: Record<ModeId, readonly WindowAsset[]> = {
-  plate: ["calendar", "game"],
-  field: ["calendar"],
+  plate: ["calendar", "game", "crowd"],
+  field: ["calendar", "game", "crowd"],
   ledger: ["calendar"],
-  census: [],
-  measure: ["calendar", "measures"],
-  hand: ["measures", "strokes", "wash", "game", "slate"],
+  measure: ["calendar", "measures", "strokes"],
+  hand: ["measures", "strokes", "wash", "game", "crowd"],
   stack: [],
 };
 
@@ -127,7 +125,6 @@ const OPENING_FIELD: Partial<Record<ModeId, { coloured: boolean; reveal: boolean
   field: { coloured: true, reveal: true },
   ledger: { coloured: false, reveal: true },
   measure: { coloured: false, reveal: true },
-  census: { coloured: false, reveal: false },
 };
 
 export function openingFieldOf(mode: ModeId): { coloured: boolean; reveal: boolean } | null {

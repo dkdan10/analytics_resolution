@@ -88,10 +88,10 @@ export interface Vocabulary {
   most_common: string;
   words_list: string[];
   /** How many categories of EACH taxonomy account for the bulk of the
-   *  season, which is how many words THE CENSUS strikes into the floor for
-   *  whichever one it is filing. `covering_90pct.DESCRIPTION` IS
-   *  `words_covering_90pct` above - one measurement, gated, so the two hands'
-   *  text density cannot disagree. */
+   *  season, which is how many words a filing (`modes/filing.ts`) strikes
+   *  into the floor for whichever one it files. `covering_90pct.DESCRIPTION` IS
+   *  `words_covering_90pct` above - one measurement, gated, so THE LEDGER's
+   *  court, its table and a filing cannot disagree about how many are named. */
   covering_90pct: Record<string, number>;
   /** Distinct values per classification field. */
   taxonomies: Record<string, number>;
@@ -175,7 +175,9 @@ export interface Contemporaneous {
  *
  * `n_placed` is how many of the category's `n` shots the record actually gave a
  * place. It is not bookkeeping: in the blind era it is a few per cent, which is
- * the piece's four-regime finding arriving inside the census.
+ * the piece's four-regime finding arriving inside the count: THE LEDGER's
+ * table prints a dash for the distance of a phrase the record mostly did not
+ * place.
  */
 export interface Place {
   n: number;
@@ -208,21 +210,22 @@ export interface Season {
   resolution: Resolution;
   vocabulary: Vocabulary;
   /** The season's whole classification, counted in full: taxonomy -> category
-   *  -> count. THE CENSUS reads these, so its figures equal the ones the plate
-   *  strikes into the floor instead of estimating them from a sample. */
+   *  -> count. THE LEDGER's table and a filing read these, so their figures
+   *  are the season's own and never estimated from a sample. */
   classification: Record<string, Record<string, number>>;
   /** WHERE each of those categories sits on this floor: the mean of the
    *  record's own SHOT_DISTANCE and the CIRCULAR mean of atan2(LOC_Y, LOC_X)
-   *  over that category's placed shots. THE CENSUS strikes one word per
-   *  category HERE, so there is no authored position anywhere in that hand.
+   *  over that category's placed shots. A filing strikes one word per
+   *  category HERE, so it has no authored position anywhere, and THE LEDGER's
+   *  table prints the distance.
    *  A category with no placed shots carries `n_placed: 0` and no position at
    *  all, rather than a default one. */
   classification_place: Record<string, Record<string, Place>>;
-  /** Which of the six THE CENSUS files this season. DERIVED BY THE PIPELINE
+  /** Which of the six taxonomies THE STACK files this season. DERIVED BY THE PIPELINE
    *  from two measurements it already makes - the era's own three-point line
    *  and whether the vocabulary moved - so there is one implementation of the
    *  rule and qa.py gates it. The renderer reads the answer; it does not decide
-   *  it. Overridden only in the window, which files all six in sequence. */
+   *  it. */
   active_taxonomy: string;
   contemporaneous: Contemporaneous | null;
   note: string | null;
@@ -608,6 +611,34 @@ function assertLayout(
   if (said.length) throw new Error(`${what} (${file.path}): ${said.join("; ")}`);
 }
 
+/**
+ * The crowd: the paint's own kind of canvas, in bulk. Up to a few possessions
+ * from every game of the window and many from one night, so the piece can go
+ * from one possession to a night to the season with each holding visibly more
+ * than the last (pipeline/crowd.py). Same records as the paint, except that
+ * `day` is calendar days since the window opened, the clock `Measures.day`
+ * counts on.
+ */
+export interface CrowdFile {
+  definitions: Record<string, string | number>;
+  day0: string;
+  night: { date: string; day: number };
+  games: number;
+  canvases: number;
+  /** Canvases 0 to `season_canvases` - 1 are the season, day ascending; the
+   *  rest are the night's further canvases. */
+  season_canvases: number;
+  night_extra_canvases: number;
+  night_canvases: number;
+  strokes: number;
+  vertices: number;
+  stroke_seconds: number;
+  files: {
+    vertices: BinaryFile;
+    index: BinaryFile;
+  };
+}
+
 export function decodeStrokes(
   vbuf: ArrayBuffer,
   ibuf: ArrayBuffer,
@@ -619,8 +650,22 @@ export function decodeStrokes(
       + `decodes ${PAINT_FORMAT_VERSION} and will not guess at another`,
     );
   }
-  assertLayout("the paint's vertices", paint.files.vertices, vbuf, VERTEX_LAYOUT, VERTEX_REC);
-  assertLayout("the paint's index", paint.files.index, ibuf, STROKE_LAYOUT, STROKE_REC);
+  return decodeStrokeTable(vbuf, ibuf, paint, "the paint");
+}
+
+/** The crowd's two binaries: the paint's records, so the paint's reader. */
+export function decodeCrowd(vbuf: ArrayBuffer, ibuf: ArrayBuffer, crowd: CrowdFile): Strokes {
+  return decodeStrokeTable(vbuf, ibuf, crowd, "the crowd");
+}
+
+function decodeStrokeTable(
+  vbuf: ArrayBuffer,
+  ibuf: ArrayBuffer,
+  paint: { files: { vertices: BinaryFile; index: BinaryFile } },
+  what: string,
+): Strokes {
+  assertLayout(`${what}'s vertices`, paint.files.vertices, vbuf, VERTEX_LAYOUT, VERTEX_REC);
+  assertLayout(`${what}'s index`, paint.files.index, ibuf, STROKE_LAYOUT, STROKE_REC);
 
   const nv = paint.files.vertices.records;
   const ns = paint.files.index.records;
@@ -1012,6 +1057,33 @@ export interface Corpus {
   date_range: [string, string];
 }
 
+/**
+ * THE LEDGER's calendar for the window season (pipeline/ledger_days.py): how
+ * many shots the record filed under each description on each day, the day
+ * each shot of that season's sample was filed on, and the record's own row
+ * for the one possession the window opens on.
+ */
+export interface LedgerDays {
+  year: number;
+  season: string;
+  day0: string;
+  window_last_day: number;
+  window_days: number;
+  last_day: number;
+  /** The season's descriptions, most filed first. */
+  phrases: string[];
+  /** The days that hold a shot, ascending, as days since `day0`. */
+  days: number[];
+  /** `counts[i][j]`: shots filed on `days[i]` under `phrases[j]`. */
+  counts: number[][];
+  /** `unplaced[i]`: shots filed on `days[i]` on the one coordinate where the
+   *  record declines to place them (`resolution.rim_sentinel.coord`). */
+  unplaced: number[];
+  /** The day of each shot of `samples/season_<year>.json`, in its order. */
+  sample_day: number[];
+  one: { day: number; action: string; x: number; y: number; made: number; period: number };
+}
+
 export interface Loaded {
   seasons: Season[];
   /** External history and derived display facts. Never null: every hand draws
@@ -1067,6 +1139,10 @@ export interface Loaded {
   /** The strokes themselves, fetched on demand. THE HAND draws splotches
    *  without them and gains the motion a frame or two later. */
   strokes(): Strokes | null;
+  /** The crowd's summary; null if the crowd stage has not been run. */
+  crowdFile: CrowdFile | null;
+  /** The crowd's strokes, fetched on demand like the paint's. */
+  crowd(): Strokes | null;
   /** THE SLATE's summary — the found span of the Dec 5 night; null if the
    *  slate stage has not been run. */
   slateFile: SlateFile | null;
@@ -1077,6 +1153,9 @@ export interface Loaded {
   /** THE GAME's summary — the found archive of the four scales; null if the
    *  game stage has not been run. */
   gameFile: GameFile | null;
+  /** THE LEDGER's calendar for the window season; null if that stage has not
+   *  been run, and the table then counts 2015-16 as it counts any season. */
+  ledgerDays: LedgerDays | null;
   /** The game's paths, fetched on demand like the strokes. */
   game(): Game | null;
   /** THE WASH — one body-occupancy raster per game day, fetched on demand.
@@ -1118,16 +1197,17 @@ export interface Loaded {
    */
   seasonDefinitions: Record<string, string>;
   /** Which database column each of the six taxonomies IS — `DESCRIPTION` is
-   *  `ACTION_TYPE`. THE CENSUS strikes the machine's own field name into the
-   *  floor, and a name the record uses is a name the record has to supply. Its
-   *  KEY ORDER is the record's own and is what the window's beats run through. */
+   *  `ACTION_TYPE`. THE STACK heads a filing with the machine's own field
+   *  name, and a name the record uses is a name the record has to supply. Its
+   *  KEY ORDER is the record's own. */
   taxonomyColumns: Record<string, string>;
 }
 
 /** A file the window season's frames read beyond the points every season
  *  has. Which of them a hand reads is that hand's to say. The quarrel is not
  *  one of them: no hand reads it but under an operation a presenter applies. */
-export type WindowAsset = "calendar" | "game" | "measures" | "strokes" | "wash" | "slate";
+export type WindowAsset =
+  "calendar" | "game" | "measures" | "strokes" | "wash" | "slate" | "crowd";
 
 export type AssetStatus = "loading" | "ready" | "degraded" | "failed";
 
@@ -1294,7 +1374,8 @@ export async function load(): Promise<Loaded> {
     }),
   );
 
-  type OptionalKey = "corpus" | "traces" | "window" | "paint" | "slate" | "game";
+  type OptionalKey = "corpus" | "traces" | "window" | "paint" | "slate" | "game" | "crowd"
+    | "ledgerDays";
   const optionalErrors = new Map<OptionalKey, string>();
   const optionalLoaders: Record<OptionalKey, () => Promise<unknown>> = {
     corpus: async () =>
@@ -1303,7 +1384,9 @@ export async function load(): Promise<Loaded> {
     window: () => getJSON<WindowFile>("window.json"),
     paint: () => getJSON<PaintFile>("paint.json"),
     slate: () => getJSON<SlateFile>("slate.json"),
+    crowd: () => getJSON<CrowdFile>("crowd.json"),
     game: () => getJSON<GameFile>("game.json"),
+    ledgerDays: () => getJSON<LedgerDays>("ledger_days.json"),
   };
   const optionalKeys = Object.keys(optionalLoaders) as OptionalKey[];
   const optionalRequest = Promise.allSettled(optionalKeys.map((key) => optionalLoaders[key]()));
@@ -1378,6 +1461,17 @@ export async function load(): Promise<Loaded> {
     () => getBinary("quarrel.bin").then((b) => decodeQuarrel(b, windowFile!)));
   const fetchQuarrel = (): Quarrel | null => (windowFile ? quarrelLoader.get() : null);
 
+  let crowdFile = (optionalValues.get("crowd") as CrowdFile | undefined) ?? null;
+
+  const crowdLoader = lazy("the crowd", async (): Promise<Strokes> => {
+    const [v, i] = await Promise.all([
+      getBinary("crowd_strokes.bin"),
+      getBinary("crowd_index.bin"),
+    ]);
+    return decodeCrowd(v, i, crowdFile!);
+  });
+  const fetchCrowd = (): Strokes | null => (crowdFile ? crowdLoader.get() : null);
+
   let slateFile = (optionalValues.get("slate") as SlateFile | undefined) ?? null;
 
   const slateLoader = lazy("the slate", async (): Promise<Slate> => {
@@ -1390,6 +1484,7 @@ export async function load(): Promise<Loaded> {
   const fetchSlate = (): Slate | null => (slateFile ? slateLoader.get() : null);
 
   let gameFile = (optionalValues.get("game") as GameFile | undefined) ?? null;
+  let ledgerDays = (optionalValues.get("ledgerDays") as LedgerDays | undefined) ?? null;
 
   const gameLoader = lazy("the game", async (): Promise<Game> => {
     const [v, i] = await Promise.all([
@@ -1417,6 +1512,7 @@ export async function load(): Promise<Loaded> {
     ["measures", measureLoader],
     ["quarrel", quarrelLoader],
     ["slate", slateLoader],
+    ["crowd", crowdLoader],
     ["game", gameLoader],
     ["wash", washLoader],
   ];
@@ -1460,9 +1556,17 @@ export async function load(): Promise<Loaded> {
         slateFile = value as SlateFile;
         loaded.slateFile = slateFile;
         break;
+      case "crowd":
+        crowdFile = value as CrowdFile;
+        loaded.crowdFile = crowdFile;
+        break;
       case "game":
         gameFile = value as GameFile;
         loaded.gameFile = gameFile;
+        break;
+      case "ledgerDays":
+        ledgerDays = value as LedgerDays;
+        loaded.ledgerDays = ledgerDays;
         break;
     }
   };
@@ -1523,6 +1627,7 @@ export async function load(): Promise<Loaded> {
           if (windowFile.wash) requests.push(washLoader.load());
         }
         if (slateFile) requests.push(slateLoader.load());
+        if (crowdFile) requests.push(crowdLoader.load());
         if (gameFile) requests.push(gameLoader.load());
         await Promise.all(requests);
       } finally {
@@ -1559,6 +1664,7 @@ export async function load(): Promise<Loaded> {
       case "strokes": return paintFile ? strokeLoader : null;
       case "wash": return windowFile && windowFile.wash ? washLoader : null;
       case "slate": return slateFile ? slateLoader : null;
+      case "crowd": return crowdFile ? crowdLoader : null;
     }
   };
   const prefetchWindow = (reads: readonly WindowAsset[]): void => {
@@ -1595,10 +1701,13 @@ export async function load(): Promise<Loaded> {
     quarrel: fetchQuarrel,
     paint: paintFile,
     strokes: fetchStrokes,
+    crowdFile,
+    crowd: fetchCrowd,
     slateFile,
     slate: fetchSlate,
     gameFile,
     game: fetchGame,
+    ledgerDays,
     wash: fetchWash,
     assetErrors: errors,
     pendingAssets: pending,

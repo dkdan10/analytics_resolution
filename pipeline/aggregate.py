@@ -64,7 +64,7 @@ USECOLS = [
     "LOC_Y",
     "SHOT_DISTANCE",
     "SHOT_ZONE_BASIC",
-    # The rest of the machine's classification of a shot, tallied by THE CENSUS.
+    # The rest of the machine's classification of a shot, tallied by the filing.
     "SHOT_ZONE_AREA",
     "SHOT_ZONE_RANGE",
     "EVENT_TYPE",
@@ -110,7 +110,7 @@ ZONES = [
 SAMPLE_N = 2000
 
 # The halfcourt box, in tenths of feet from the hoop. Defined in common.py since
-# the gate has to ask the same question of THE CENSUS's filing; imported rather
+# the gate has to ask the same question of the filing's filing; imported rather
 # than restated so the two cannot drift.
 GRID_X_EDGES = np.arange(-HALF_X_MAX, HALF_X_MAX + 1, 10)  # 50 one-foot bins
 GRID_Y_EDGES = np.arange(HALF_Y_MIN, HALF_Y_MAX + 1, 10)   # 47 one-foot bins
@@ -540,7 +540,7 @@ def measure_schema(year):
 
     `positions_per_shot` is counted the same way rather than written down: the
     record holds exactly one coordinate pair for a shot, which is the whole of
-    what THE CENSUS means by "Points per shot · 1". Counting the LOC_ columns
+    what the filing means by "Points per shot · 1". Counting the LOC_ columns
     means that line would change if the schema ever held a second position.
     """
     import re
@@ -582,7 +582,7 @@ def measure_vocabulary(df):
     covering_90 = int((share.cumsum() < 0.9).sum()) + 1
 
     # The same question asked of all six taxonomies, which is what decides how
-    # many words THE CENSUS strikes into the floor for whichever one it is
+    # many words the filing strikes into the floor for whichever one it is
     # filing. Generalising it means both hands' text density comes from ONE
     # measurement rather than from two that could disagree: `covering_90pct`
     # for DESCRIPTION must equal `words_covering_90pct` above, and qa.py gates
@@ -616,10 +616,10 @@ def measure_vocabulary(df):
 def measure_classification(df):
     """The machine's whole classification of the season, counted in full.
 
-    THE CENSUS used to tally from the 2,000-dot sample, so it reported 41.5%
+    the filing used to tally from the 2,000-dot sample, so it reported 41.5%
     for 1996-97's mid-range while the plate struck 39·9 into the floor beside
     it - two numbers on screen contradicting each other. These are the season's
-    real counts, and they are what the census now reads.
+    real counts, and they are what THE LEDGER's table and the filing read.
     """
     out = {}
     for title, col in TAXONOMIES.items():
@@ -631,7 +631,7 @@ def measure_classification(df):
 def measure_classification_place(df, pin_coord):
     """Where on the floor each of the record's own categories actually sits.
 
-    THE MEASUREMENT THE FILING RESTS ON. THE CENSUS used to be two
+    THE MEASUREMENT THE FILING RESTS ON. the filing used to be two
     statistical tables flanking the court; it is now struck INTO the court, one
     word per category at the place the record itself put that category's shots.
     Nothing here is a layout: every position on the plate is this measurement,
@@ -651,7 +651,7 @@ def measure_classification_place(df, pin_coord):
     `n` so a category whose place rests on a small minority of its own shots
     says so: 1996-97's Restricted Area has ~70,000 shots and about three
     thousand places, which is the piece's regime finding appearing inside the
-    census.
+    count.
 
     THE EXCLUSION FOLLOWS THE PIN, and it has to (2026-08-09). It used to be
     hardcoded to exactly (0,0), which was the same cell as the pin for
@@ -707,7 +707,7 @@ ROTATING = ["RESULT", "ZONE", "RANGE", "AREA", "TYPE"]
 
 
 def assign_active_taxonomy(rows):
-    """Which of the six taxonomies THE CENSUS files, season by season.
+    """Which of the six taxonomies the filing files, season by season.
 
     DERIVED, NOT CHOSEN, and derived HERE rather than in the renderer. The rule
     reads two measurements the pipeline already makes, so the pipeline is where
@@ -836,7 +836,7 @@ def aggregate_season(year):
     actions = [action_index.get(a, -1) for a in s.ACTION_TYPE]
 
     # The rest of the classification the machine applies to every shot. Six
-    # taxonomies in all, and THE CENSUS tallies them live: this is the record
+    # taxonomies in all, and the filing tallies them live: this is the record
     # deciding what a shot IS, in as many ways as it has to say it.
     ranges = sorted(s.SHOT_ZONE_RANGE.dropna().unique())
     range_index = {r: i for i, r in enumerate(ranges)}
@@ -1104,7 +1104,7 @@ def main():
         "generated_by": "pipeline/aggregate.py",
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "provenance": PROVENANCE,
-        # Which database column each of the six taxonomies IS. THE CENSUS
+        # Which database column each of the six taxonomies IS. the filing
         # strikes the machine's own field name into the floor - `ACTION_TYPE`,
         # not "description" - because this is the machine's field, and a name
         # the record uses is a name the record has to supply.
@@ -1203,7 +1203,7 @@ def main():
             ),
             "vocabulary.covering_90pct": (
                 "how many categories of each taxonomy account for 90% of the season's "
-                "shots. THE CENSUS strikes exactly these into the floor and THE LEDGER's "
+                "shots. the filing strikes exactly these into the floor and THE LEDGER's "
                 "label budget is the DESCRIPTION entry, so the two hands' text density is "
                 "one measurement rather than two"
             ),

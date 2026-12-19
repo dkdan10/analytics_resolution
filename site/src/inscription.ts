@@ -15,7 +15,7 @@
 import type { Season } from "./data";
 import { contextDisplay, ROOM_TEXT_MIN_PX } from "./display";
 import { BONE_RGB, INSCRIPTION_FAMILY, SLUG_FAMILY } from "./palette";
-import type { View } from "./plate";
+import { COURT, type View } from "./plate";
 import {
   SLUG_ASIDE_ALPHA,
   SLUG_ASIDE_TENTHS,
@@ -29,7 +29,7 @@ import {
   STRIKE_SHADOW_MAX,
 } from "./scalars";
 import {
-  ARRIVAL_TAIL, SEASON_SECONDS, WINDOW_YEAR,
+  SEASON_SECONDS, WINDOW_YEAR,
   type Schedule,
 } from "./timeline";
 import {
@@ -71,7 +71,11 @@ const RING_R = 172;
  */
 const STRIKE_IN = 0.8;
 const HOLD = 0.8;
-const STRIKE_DELAY = ARRIVAL_TAIL * SEASON_SECONDS;
+/** Where in a season its numeral is struck, as a share of the season: with
+ *  the marks well under way, leaving the numeral time to be read and to
+ *  travel to the ring before the next season begins. */
+const STRIKE_PHASE = 0.42;
+const STRIKE_DELAY = STRIKE_PHASE * SEASON_SECONDS;
 
 const FACE_SIZE = 34;
 /** Small enough that a numeral per season fits the annulus without touching,
@@ -116,14 +120,14 @@ function fmtFt(ft: number): string {
 }
 
 /** A share -> a struck numeral, not a label with a percent sign. Exported
- *  because THE CENSUS says a share the same way the plate does, or the floor
+ *  because a filing says a share the same way the plate does, or the floor
  *  holds two conventions for one quantity. */
 export function struckFigure(share: number): string {
   return (100 * share).toFixed(1).replace(".", "·");
 }
 
 /** How far apart a struck glyph's letters sit, as a fraction of its cap height.
- *  Exported because THE CENSUS has to MEASURE a word it is going to strike, and
+ *  Exported because a filing has to MEASURE a word it is going to strike, and
  *  a ruler set to different spacing from the pen lays out boxes for a string
  *  nobody draws. */
 export const STRIKE_LETTER_SPACING = 0.08;
@@ -230,8 +234,8 @@ function placementAt(ins: Inscription, t: number): Placement | null {
  * `rotation` lays the numeral tangent to the annulus, so the ring reads as a
  * garland around the void rather than a row of labels.
  *
- * Exported because THE CENSUS strikes its categories into the same floor by
- * the same idiom - one engraved system rather than two. Its words are
+ * Exported because other modules strike into the same floor by
+ * the same idiom - one engraved system rather than two. Their words are
  * the same KIND of claim as a season's figure, so they are cut the same way.
  */
 export function strike(
@@ -242,8 +246,8 @@ export function strike(
   px: number,
   alpha: number,
   rotation = 0,
-  /** The face's colour, when a caller has one the record supplied. THE CENSUS's
-   *  zone filing passes the league's own hue for that region — permitted
+  /** The face's colour, when a caller has one the record supplied. A zone
+   *  filing may pass the league's own hue for that region — permitted
    *  because ZONE *is* SHOT_ZONE_BASIC, so the colour exposes a classification
    *  rather than adding one. Everything else strikes in bone. */
   rgb: string = BONE_RGB,
@@ -362,6 +366,9 @@ export function slugSlots(
   return slots;
 }
 
+/** How much of the court's width a centred block of type may take. */
+const SLUG_COURT_SHARE = 0.96;
+
 export function drawSlug(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -381,12 +388,23 @@ export function drawSlug(
   if (alpha <= 0.01) return;
   const r = SLUG_RANK[rank];
   const room = contextDisplay(ctx) === "room";
-  const px = slugPx(ctx, view, rank);
+  let px = slugPx(ctx, view, rank);
   const ink = room
     ? Math.max(r.alpha, rank === "voice" ? 0.94 : rank === "statement" ? 0.84 : 0.76)
     : r.alpha;
   ctx.save();
   setSlugFace(ctx, px);
+  // A block centred on the court stays inside it: the margins either side
+  // belong to the page's own words. A line too long for the court at this
+  // size is set smaller, down to the smallest size type is set at.
+  if (at.x === 0 && rotation === 0) {
+    const avail = view.s(COURT.x1 - COURT.x0) * SLUG_COURT_SHARE;
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    if (widest > avail) {
+      px = Math.max(SLUG_MIN_PX, px * avail / widest);
+      setSlugFace(ctx, px);
+    }
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * ink})`;

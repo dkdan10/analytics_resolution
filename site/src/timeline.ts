@@ -27,7 +27,7 @@ export const ACT_TITLES: Record<Act, string> = {
 };
 
 /** Act 0 has no coordinates, so it has no marks - the plate is bare stone. */
-export const ACT0_SECONDS = 24;
+export const ACT0_SECONDS = 8;
 /**
  * After the last season the plate empties again before the loop turns over.
  *
@@ -37,7 +37,10 @@ export const ACT0_SECONDS = 24;
  * should not have to share the distinction with a loop boundary.
  */
 export const CODA_SECONDS = 7;
-export const SEASON_SECONDS = 11;
+/** Where a visitor's first frame falls: a few seconds into the first season,
+ *  so the page opens on a court with shots already arriving on it. */
+export const OPENING_SECONDS = ACT0_SECONDS + 3;
+export const SEASON_SECONDS = 8;
 /**
  * The window dilates: the piece is slow exactly where the record is rich.
  *
@@ -87,12 +90,12 @@ export type WindowBeat = (typeof WINDOW_BEATS)[number];
 /**
  * Fraction of a season spent laying that season's marks down.
  *
- * The record accumulates in front of you rather than appearing whole: a season
- * that arrives as a block and then sits still for its whole duration is the
- * reason the piece read as static. Arrival is a pure function of phase, so
- * scrubbing backwards rebuilds it rather than remembering it.
+ * A season's shots accumulate in front of the viewer and the season hands
+ * over soon after they have: the remainder is a short rest, not a hold. A
+ * longer rest is seconds in which nothing on screen moves. Arrival is a
+ * function of phase, so scrubbing backwards rebuilds it.
  */
-export const ARRIVAL_TAIL = 0.62;
+export const ARRIVAL_TAIL = 0.8;
 
 /**
  * WHERE THE FILED RECORD RE-ASSERTS ITSELF, as a fraction of the window's

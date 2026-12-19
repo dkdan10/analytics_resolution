@@ -108,7 +108,7 @@ function parseArgs(argv) {
 
 /** Every flag read here; anything else, or a valued one given bare, is refused
  *  and never dropped. */
-const VALUED = ["out", "t", "seconds", "mode", "over", "delay", "port"];
+const VALUED = ["out", "t", "seconds", "mode", "over", "delay", "port", "experience"];
 const SWITCHES = ["headed"];
 const PLAIN = /^\d+(\.\d+)?$/;
 
@@ -137,7 +137,12 @@ if (!(seconds > 0)) die("--seconds is how long to play, above zero");
 if (overMs !== null && !(overMs > 0)) die("--over is an interval in milliseconds, above zero");
 
 const origin = `http://localhost:${port}`;
-const url = `${origin}/?experience=full${mode ? `&mode=${mode}` : ""}&t=${flags.t}`;
+// `--experience overview` plays the overview from `--t` of its own seconds.
+const experience = flags.experience ?? "full";
+if (!["full", "overview"].includes(experience)) die(`--experience is full or overview: ${experience}`);
+const url = experience === "overview"
+  ? `${origin}/?experience=overview&t=${flags.t}`
+  : `${origin}/?experience=full${mode ? `&mode=${mode}` : ""}&t=${flags.t}`;
 
 /** The laptop surface, from the one place it is declared. */
 function laptopSurface() {
@@ -411,7 +416,10 @@ if (facts.bounded === null) {
 }
 // Floored as the page floors its own backing store.
 const backing = [surface.width, surface.height].map((css) => Math.max(1, Math.floor(css * facts.bounded)));
-if (facts.canvas.join("x") !== backing.join("x") || facts.devicePixelRatio !== surface.deviceDpr
+// The overview draws at its own, lower ratio (it holds a second surface for
+// its crossfades), so only the box and the device are checked there.
+const sameBacking = experience === "overview" || facts.canvas.join("x") === backing.join("x");
+if (!sameBacking || facts.devicePixelRatio !== surface.deviceDpr
   || facts.css.join("x") !== `${surface.width}x${surface.height}`) {
   await stop(`not the laptop's canvas: ${facts.canvas.join("x")} backing a ${facts.css.join("x")} box `
     + `at ratio ${facts.devicePixelRatio}, where the laptop surface is ${backing.join("x")} backing `

@@ -34,12 +34,17 @@
  * `?experience=player` is also used, once it has settled. Its panel, both
  * doors and the credit must be on screen, and its canvas the size the full
  * work's is at the same viewport. Then it is worked as a visitor works it, and
- * each step must move the clock it shows as that step should: a click on the
- * second name, made while the prelude plays, checks that name and takes the
- * clock to the first season's start or past it; the play button stops the
- * clock and starts it again; Space stops it; a click on the scrub moves it
- * while it is stopped; the next button moves it on and the previous button
- * back, the name checked staying the same; and Space starts it again.
+ * each step must move the clock it shows as that step should, and leave the
+ * rendering as that step should. The rendering's witness is the body's
+ * `data-rendering`, which the page writes from the frame it draws, read apart
+ * from the panel's own choice (`data-choice` of the radio checked). It opens
+ * with one rendering checked and drawn. The play button stops the clock and
+ * starts it again, and Space stops it, the rendering kept; a click on the
+ * scrub moves the clock and keeps it; the next button moves it on and the
+ * previous button back, the rendering kept; a rendering's name not on screen
+ * draws that rendering; a click on the scrub moves the clock and keeps that
+ * one; `h` draws the next rendering at the same instant; and Space starts the
+ * clock again, the rendering kept.
  *
  * The canvas is read through a small copy taken pixel for pixel, never
  * blended: a sampled pixel keeps its value, so "above the ground" is what
@@ -128,18 +133,6 @@ function laptopSurface() {
 
 const SIZES = [laptopSurface(), { width: 390, height: 844, deviceDpr: 3 }];
 
-/** Where the first season starts in the loop: the prelude's length, read from
- *  the one place it is declared, since the schedule lays the first season
- *  straight after it. */
-function firstSeasonStart() {
-  const src = readFileSync(join(HERE, "..", "src", "timeline.ts"), "utf8");
-  const m = /export const ACT0_SECONDS\s*=\s*([\d.]+)\s*;/.exec(src);
-  if (!m) die("src/timeline.ts no longer declares ACT0_SECONDS as a number");
-  return Number(m[1]);
-}
-
-const FIRST_SEASON_S = firstSeasonStart();
-
 /** The public addresses: the full work by name, the bare one, the overview,
  *  the lectern, the rail, one direct address of the kind a citation is, and
  *  the player by name. The full work comes first because the player is held
@@ -167,9 +160,10 @@ const PRESS_MS = 300;
 const HOLD_MS = 1_500;
 /** How long a started clock has to change its text. */
 const MOVE_MS = 3_000;
-/** Where along the scrub the click falls, as a share of its width: far from
- *  the opening instant, so the clock it lands on cannot be the one it left. */
-const SCRUB_AT = 0.75;
+/** Where along the scrub the clicks fall, as shares of its width: far from
+ *  the opening instant and from each other, so the clock each lands on cannot
+ *  be the one it left. The first is inside 2015-16. */
+const SCRUB_AT = [0.75, 0.3];
 
 /** Pages broken on purpose. Each names the one condition it must be refused
  *  for, and is opened at the laptop surface. */
@@ -315,17 +309,14 @@ function lookAtPlayer() {
   };
 }
 
-/** Sent to the page as source: what the player's clock reads. */
-function playerClock() {
-  return document.getElementById("player-clock")?.textContent ?? null;
-}
-
-/** Sent to the page as source: the player's clock and the name it checks. */
+/** Sent to the page as source: the player's clock, the choice it checks, and
+ *  the rendering the body says the last frame drew. */
 function playerState() {
   const checked = document.querySelector('#player-modes [aria-checked="true"]');
   return {
     clock: document.getElementById("player-clock")?.textContent ?? null,
-    checked: checked ? checked.textContent : null,
+    checked: checked ? checked.dataset.choice ?? null : null,
+    rendering: document.body.dataset.rendering ?? null,
   };
 }
 
@@ -337,89 +328,118 @@ function clockSeconds(text) {
 
 /**
  * The player, worked as a visitor works it. Each step says what the clock
- * read, and whether that is what the step must leave behind. The clock's own
- * text is the witness: a press that reaches nothing leaves it as it was,
- * running or still. The name checked is the witness of the rendering: a name
- * must change it, and a step must not.
+ * read, the choice checked and the rendering drawn, and whether that is what
+ * the step must leave behind. The clock's own text is the witness of time: a
+ * press that reaches nothing leaves it as it was, running or still. The body's
+ * `data-rendering` is the witness of the picture: only a name may change it.
  */
 async function exercisePlayer(page) {
-  const clock = () => page.evaluate(playerClock);
   const state = () => page.evaluate(playerState);
   const steps = [];
+  const said = (a, b) => `${a.clock} to ${b.clock}, ${a.checked} drawing ${a.rendering} to ${b.checked} drawing ${b.rendering}`;
+  const seconds = (s) => clockSeconds(s.clock);
+
+  /** The clock must keep one reading for HOLD_MS, `held` still checked and
+   *  drawn. */
+  const stops = async (name, held) => {
+    await sleep(PRESS_MS);
+    const a = await state();
+    await sleep(HOLD_MS);
+    const b = await state();
+    steps.push({ name, ok: a.clock !== null && a.clock === b.clock && b.checked === held && b.rendering === held,
+      saw: a.clock === b.clock ? `held at ${a.clock}, ${b.checked} checked drawing ${b.rendering}` : `went from ${a.clock} to ${b.clock}` });
+    return b.clock;
+  };
+  /** The clock must leave `from` within MOVE_MS, `held` still checked and
+   *  drawn. */
+  const moves = async (name, from, held) => {
+    const by = Date.now() + MOVE_MS;
+    let now = await state();
+    while (now.clock === from && Date.now() < by) {
+      await sleep(POLL_MS);
+      now = await state();
+    }
+    steps.push({ name, ok: now.clock !== null && now.clock !== from && now.checked === held && now.rendering === held,
+      saw: now.clock !== from ? `${from} to ${now.clock}, ${now.checked} checked drawing ${now.rendering}` : `still ${now.clock}` });
+  };
+  /** A click on the scrub at a share of its width, the clock stopped: the
+   *  clock must move, and the rendering checked and drawn before the click
+   *  must be the one checked and drawn after it. */
+  const scrubs = async (name, share) => {
+    const box = await page.locator("#player-scrub").boundingBox();
+    if (!box) {
+      steps.push({ name, ok: false, saw: "the scrub has no box" });
+      return;
+    }
+    const before = await state();
+    await page.mouse.click(box.x + box.width * share, box.y + box.height / 2);
+    await sleep(PRESS_MS);
+    const after = await state();
+    const ok = seconds(after) !== seconds(before) && before.rendering !== null
+      && before.checked === before.rendering
+      && after.checked === before.rendering && after.rendering === before.rendering;
+    steps.push({ name, ok, saw: said(before, after) });
+  };
   /** A press on `selector` while the clock is stopped: the clock must move
-   *  the way `ahead` says, and the name checked must stay as it was. */
+   *  the way `ahead` says, and the choice and the rendering stay as they were. */
   const stepsTo = async (name, selector, ahead) => {
     const before = await state();
     await page.click(selector);
     await sleep(PRESS_MS);
     const after = await state();
-    const moved = ahead ? clockSeconds(after.clock) > clockSeconds(before.clock)
-      : clockSeconds(after.clock) < clockSeconds(before.clock);
-    const kept = after.checked !== null && after.checked === before.checked;
-    steps.push({ name, ok: moved && kept,
-      saw: `${before.clock} to ${after.clock}, ${before.checked}${kept ? " kept" : ` became ${after.checked}`}` });
+    const moved = ahead ? seconds(after) > seconds(before) : seconds(after) < seconds(before);
+    const kept = after.checked !== null && after.checked === before.checked
+      && after.rendering !== null && after.rendering === before.rendering;
+    steps.push({ name, ok: moved && kept, saw: said(before, after) });
   };
 
-  // While the prelude plays, every pass draws the same picture: the name must
-  // take the clock out of it, to the first season of that name's pass.
+  const opened = await state();
+  steps.push({ name: "it opens with one rendering checked and drawn",
+    ok: opened.checked !== null && opened.checked === opened.rendering,
+    saw: `${opened.checked} checked drawing ${opened.rendering}` });
+  await page.click("#player-play");
+  const paused = await stops("play stops the clock, the rendering kept", opened.checked);
+  await page.click("#player-play");
+  await moves("play starts it again", paused, opened.checked);
+  await page.keyboard.press("Space");
+  await stops("Space stops it", opened.checked);
+  await scrubs("a click on the scrub moves it and keeps the rendering", SCRUB_AT[0]);
+  await stepsTo("next moves it on, the rendering kept", "#player-next", true);
+  await stepsTo("previous moves it back, the rendering kept", "#player-prev", false);
+  let chosen = null;
   {
-    const second = '#player-modes [role="radio"]:nth-child(2)';
+    // A rendering not on screen, so the press must change the picture.
     const before = await state();
-    const want = await page.locator(second).textContent();
-    await page.click(second);
-    const landed = (s) => s.checked === want && clockSeconds(s.clock) >= FIRST_SEASON_S;
+    const want = await page.evaluate((now) => [...document.querySelectorAll("#player-modes [data-choice]")]
+      .map((b) => b.dataset.choice).find((c) => c !== now) ?? null, before.rendering);
+    await page.click(`#player-modes [data-choice="${want}"]`);
     const by = Date.now() + MOVE_MS;
     let after = await state();
-    while (!landed(after) && Date.now() < by) {
+    while (!(after.checked === want && after.rendering === want) && Date.now() < by) {
       await sleep(POLL_MS);
       after = await state();
     }
-    const ok = landed(after) && after.checked !== before.checked;
-    steps.push({ name: "the second name changes the rendering", ok,
-      saw: `${before.checked} at ${before.clock} to ${after.checked} at ${after.clock}` });
+    steps.push({ name: "a name changes the rendering", ok: want !== null && after.checked === want
+      && after.rendering === want && before.rendering !== want, saw: said(before, after) });
+    chosen = want;
   }
-  /** The clock must keep one reading for HOLD_MS. */
-  const stops = async (name) => {
+  await scrubs("a click on the scrub moves it and keeps the rendering chosen", SCRUB_AT[1]);
+  {
+    // `h`: the next name in the panel's order, the last followed by the first.
+    const before = await state();
+    const want = await page.evaluate((now) => {
+      const ids = [...document.querySelectorAll("#player-modes [data-choice]")].map((b) => b.dataset.choice);
+      return ids[(ids.indexOf(now) + 1) % ids.length] ?? null;
+    }, before.checked);
+    await page.keyboard.press("h");
     await sleep(PRESS_MS);
-    const a = await clock();
-    await sleep(HOLD_MS);
-    const b = await clock();
-    steps.push({ name, ok: a !== null && a === b, saw: a === b ? `held at ${a}` : `went from ${a} to ${b}` });
-    return b;
-  };
-  /** The clock must leave `from` within MOVE_MS. */
-  const moves = async (name, from) => {
-    const by = Date.now() + MOVE_MS;
-    let now = await clock();
-    while (now === from && Date.now() < by) {
-      await sleep(POLL_MS);
-      now = await clock();
-    }
-    steps.push({ name, ok: now !== null && now !== from, saw: now !== from ? `${from} to ${now}` : `still ${now}` });
-    return now;
-  };
-
-  await page.click("#player-play");
-  const paused = await stops("play stops the clock");
-  await page.click("#player-play");
-  await moves("play starts it again", paused);
+    const after = await state();
+    steps.push({ name: "h draws the next rendering at the same instant", ok: chosen !== null && want !== null
+      && after.checked === want && after.rendering === want && after.clock === before.clock, saw: said(before, after) });
+  }
+  const stepped = await state();
   await page.keyboard.press("Space");
-  const still = await stops("Space stops it");
-  const box = await page.locator("#player-scrub").boundingBox();
-  if (!box) {
-    steps.push({ name: "a click on the scrub moves it", ok: false, saw: "the scrub has no box" });
-  } else {
-    await page.mouse.click(box.x + box.width * SCRUB_AT, box.y + box.height / 2);
-    await sleep(PRESS_MS);
-    const landed = await clock();
-    steps.push({ name: "a click on the scrub moves it", ok: landed !== null && landed !== still,
-      saw: landed !== still ? `${still} to ${landed}` : `still ${landed}` });
-    await stepsTo("next moves it on", "#player-next", true);
-    await stepsTo("previous moves it back", "#player-prev", false);
-    const stepped = await clock();
-    await page.keyboard.press("Space");
-    await moves("Space starts it again", stepped);
-  }
+  await moves("Space starts it again, the rendering kept", stepped.clock, stepped.checked);
   return steps;
 }
 

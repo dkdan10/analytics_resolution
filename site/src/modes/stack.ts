@@ -33,7 +33,7 @@
  *   5  window trajectories              CONNECT
  *   6  sparse selected calipers         MEASURE
  *   7  sparse action labels             NAME
- *   8  census in an exterior gutter     COUNT
+ *   8  the count in an exterior gutter   COUNT
  *   9  the disclosures each applied     drawn last, over everything
  *      operation owes
  *
@@ -62,7 +62,7 @@
  * PURITY. This hand holds no cache of its own — deliberately, and it is the
  * cheapest way to be right. Everything it composites is already cached by the
  * module that owns it (`field.ts`'s baked layers, the text atlas, THE LEDGER's
- * utterance memo, THE CENSUS's string ruler), all of which
+ * utterance memo, the filing's string ruler), all of which
  * `probe/shared.ts:cold()` already empties. If a later change adds one here it
  * must be registered there in the same commit: an unregistered cache does not
  * produce a false IMPURE, it produces a false PURE, because every history then
@@ -94,7 +94,7 @@ import {
   STACK_WINDOW_FIELD_DIM,
 } from "../scalars";
 import { WINDOW_YEAR } from "../timeline";
-import { filing, strikeTicks } from "./census";
+import { filing, strikeTicks } from "./filing";
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue } from "./shared";
 import { firstCanvasStrokes, paintStroke, type Regimes } from "./hand";
@@ -334,24 +334,21 @@ function drawName(f: Frame, progress: number): void {
  * COUNT THE EVENT — a tick on the floor, the tally in the margin.
  *
  * THIS IS WHERE TWO OF THE COMPOSITION RULES MEET, and the resolution is the same
- * one for both. "Census in an exterior gutter" (composition rule 8) and "NAME
+ * one for both. "The count in an exterior gutter" (composition rule 8) and "NAME
  * and full COUNT should not occupy the court simultaneously" (a mutual
  * exclusion) are satisfied by the same decision: the NAMES and the numbers go
  * outside the plate, and what stays on the floor is a tick per category at the
  * record's own measured place for it.
  *
- * That is not a compromise, it is the better half of THE CENSUS. The tick count
+ * That is not a compromise, it is the better half of a filing. The tick count
  * IS the taxonomy's size, so the constellation on the floor breeds across the
  * corpus while five of the six taxonomies never change their count — the second
  * curve, seen rather than read — and a tick is a mark, so it cannot collide
  * typographically with INSCRIBE's numerals the way a struck category name would.
- * THE CENSUS still strikes the words into the floor in its own hand, where it
- * owns the frame and nothing else is competing for it.
  *
- * The taxonomy is the season's own `active_taxonomy`, always. THE CENSUS files
- * all six in sequence inside the window; a presenter here is holding one
- * operation still while they talk about it, and a filing that changed underneath
- * them six times in one season would be the view arguing with its own controls.
+ * The taxonomy is the season's own `active_taxonomy`, always: a presenter here
+ * is holding one operation still while they talk about it, and a filing that
+ * changed underneath them would be the view arguing with its own controls.
  */
 function drawCount(f: Frame, progress: number): void {
   const { ctx, view, st, data, remains } = f;
@@ -361,7 +358,7 @@ function drawCount(f: Frame, progress: number): void {
   const taxonomy = season.active_taxonomy ?? columns[0]!;
   const zoneNames = data.samples.get(st.year!)?.zone_names ?? [];
   // COUNT is a static response in THE STACK: derive the completed filing once
-  // and reveal that result, rather than replaying THE CENSUS's season clock.
+  // and reveal that result, rather than replaying a season's arrival.
   const words = filing(season, taxonomy, 1, zoneNames,
     season.vocabulary.covering_90pct?.[taxonomy] ?? 1);
   // No `layOut`: nothing is struck on the floor, so nothing needs a bearing
@@ -415,7 +412,7 @@ function drawCount(f: Frame, progress: number): void {
   // Which of the record's own columns this filing IS, in both profiles. The
   // record supplies the name of its own field; this hand does not name it.
   const heading = data.taxonomyColumns[taxonomy] ?? taxonomy;
-  // The tail is a count, never a cloud — THE CENSUS's rule, kept.
+  // The tail is a count, never a cloud.
   const rest = Object.keys(season.classification[taxonomy] ?? {}).length - named.length;
   // The tail in the two halves its separator divides it into, which are also
   // its two lines where the rows are broken.

@@ -30,14 +30,14 @@ import {
   possessionFrames,
 } from "../game";
 import { clearStamps } from "../marks";
-import { clearCensusCaches } from "../modes/census";
+import { clearFilingCaches } from "../modes/filing";
+import { clearPlayerCaches } from "../modes/players";
 import { ACT_CUE_SECONDS } from "../modes/shared";
 import { clearCanvas } from "../modes/hand";
 import { clearLedgerCaches } from "../modes/ledger";
-import { OVERVIEW_CHAPTER_SECONDS, OVERVIEW_CHAPTERS } from "../overview";
+import { overviewChapters } from "../overview";
 import { COURT, makeView, type View } from "../plate";
 import type { Target } from "../render";
-import { semanticStopById, semanticTime } from "../semantic";
 import { clearAtlas } from "../textatlas";
 import { clearWashes } from "../wash";
 import {
@@ -307,12 +307,15 @@ export function cold(): void {
   // PURE, because every history then shares the same stale cache and they agree
   // with each other.
   clearLedgerCaches();
-  // THE CENSUS's string ruler: a word's width in COURT TENTHS, measured once
-  // per string at a fixed nominal size. Same trap as the line above.
-  clearCensusCaches();
+  // The filing's string ruler (THE STACK's NAME operation): a word's width in
+  // COURT TENTHS, measured once per string at a fixed nominal size. Same trap
+  // as the line above. THE LEDGER's table clears with THE LEDGER, above.
+  clearFilingCaches();
   // THE WASH's lanes: the fold's accumulator and its front/delta
   // surfaces. Same trap again — an unregistered lane is a false PURE.
   clearWashes();
+  // THE PLAYERS' scene list and programme, derived once from the decoded tables.
+  clearPlayerCaches();
 }
 
 export interface Beat {
@@ -616,16 +619,14 @@ export function rangesOf(schedule: Schedule, data: Loaded): Range[] {
       Math.min(at(beatClose.to), at(beatClose.from) + HEAD_S), "moving", listed);
     const crest = at(beatSeason.from + WINDOW_SEASON_CREST * (beatSeason.to - beatSeason.from));
     add("hand.season.crest", "hand", crest - HEAD_S / 2, crest + HEAD_S / 2, "moving", listed);
-    // The guided entry's chapters, each on its own hand: the passages a
-    // visitor meets first. The anchor is the chapter's semantic stop, resolved
-    // the way the overview resolves it.
-    OVERVIEW_CHAPTERS.forEach((chapter, index) => {
-      const stop = semanticStopById(chapter.stop);
-      const anchor = stop ? semanticTime(stop, schedule, nightSeconds) : null;
-      if (anchor === null) return;
-      add(`overview.chapter.${index + 1}`, chapter.mode,
-        anchor, anchor + OVERVIEW_CHAPTER_SECONDS, "moving", listed);
-    });
+    // The guided entry's played chapters, each on its own hand: the passages
+    // a visitor meets first. Its time-lapses hold each season still, so they
+    // are not motion to budget.
+    for (const chapter of overviewChapters(schedule)) {
+      if (!chapter.play) continue;
+      add(`overview.chapter.${chapter.id}`, chapter.mode,
+        chapter.play.from, chapter.play.to, "moving", listed);
+    }
   }
 
   // A range that names nothing, or a name that means two things, is a budget
@@ -671,7 +672,7 @@ export const MODES: readonly ModeId[] = MODE_IDS;
 /**
  * THE STACK's third axis: which operations are applied.
  *
- * The other six hands are a pure function of `(mode, t)` and this probe sweeps
+ * The other five hands are a pure function of `(mode, t)` and this probe sweeps
  * exactly that. THE STACK takes a configuration as well, so a sweep that only
  * ever renders it with nothing switched on has tested the one frame that is
  * guaranteed to be cheap and empty — a control, and a necessary one, but not
@@ -764,6 +765,8 @@ export async function forceResidency(
     // loaders.
     ["game", () => data.game()],
     ["wash", () => data.wash()],
+    // The crowd of possessions the night and the season of 2015-16 draw.
+    ["crowd", () => data.crowd()],
   ];
   const resident: string[] = [];
   const missing: string[] = [];

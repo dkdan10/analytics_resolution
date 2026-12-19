@@ -10,8 +10,7 @@
  * the record's own resolution changes.
  */
 
-import { factExternal, factNum, type FactsFile, type Loaded, type Season } from "./data";
-import { censusStops } from "./modes/census";
+import { factExternal, type FactsFile, type Loaded, type Season } from "./data";
 import { FIELD_WINDOW_ATTRIBUTION_STOPS } from "./modes/field";
 import { LEDGER_WINDOW_STOPS } from "./modes/ledger";
 import { MEASURE_WINDOW_TERMINAL_SPAN } from "./modes/measure";
@@ -62,7 +61,7 @@ export interface Transport {
   citation(): string;
   /** Step to the next hand, pinning it; wraps back to letting the loop rotate. */
   cycleMode(): void;
-  /** Pin one hand directly, or null to release to the rotation: seven direct
+  /** Pin one hand directly, or null to release to the rotation: six direct
    *  choices beside the cycle. */
   pinMode(id: ModeId | null): void;
   /** THE STACK's operation mask, and whether the panel that drives it applies. */
@@ -159,8 +158,6 @@ export interface WindowStop {
  *
  * Every stop is DERIVED from the same constants the hands read — never a typed
  * `t`:
- * - CENSUS: the count-weighted filing table, followed by a CLOSE reserved for
- *   MACHINE SAW; names retain the artifact's own column order.
  * - PLATE: possession, hold, game, evenly distributed gestures, close and
  *   terminal receipt, all from `WINDOW_SCORE.plate`.
  * - FIELD: attribution entrance/hold/exit, then NIGHT, SEASON, CREST and CLOSE.
@@ -185,16 +182,6 @@ export function windowSubStops(
       end: at(stops[i + 1]?.at ?? 1),
     }));
 
-  if (pinned === "census" && data.window) {
-    // TIME BELONGS TO THE COUNT: the rail lists the hand's own
-    // derived stop table — one definition, two readers, so the presenter's
-    // map and the filing cannot disagree about where a beat begins.
-    const season = data.byYear.get(WINDOW_YEAR);
-    if (season) {
-      return span(censusStops(season, data.taxonomyColumns, w.duration)
-        .map((s) => ({ title: s.title, at: s.from })));
-    }
-  }
   if (pinned === "plate") {
     return span(PLATE_WINDOW_STOPS.map((s) => ({ title: s.title, at: s.at })));
   }
@@ -251,12 +238,9 @@ export class Navigator {
    *  scrolls its own controls off the top leaves the presenter with no mouse
    *  at exactly the point in the run they are furthest from the start. */
   private list!: HTMLElement;
-  /** Only one body occupies that scroll region: the score, Stack operations,
-   * or Census apparatus. */
+  /** Only one body occupies that scroll region: the score or the Stack's
+   * operations. */
   private scoreEl!: HTMLElement;
-  private censusEl!: HTMLElement;
-  private shownCensusYear: number | null = null;
-  private shownCensusTaxonomy = "";
 
   /** THE SECOND SCORE's region: the window's sub-stops, rebuilt only when the
    *  pinned hand changes — the rail's touch-DOM-only-on-change discipline. */
@@ -431,7 +415,7 @@ export class Navigator {
     this.handEl = handBtn;
     head.append(handBtn);
 
-    // The direct choice: the seven hands, one
+    // The direct choice: the six hands, one
     // press each, beside the cycle the muscle memory keeps. Pressing the
     // pinned one releases it back to the rotation.
     const hands = document.createElement("div");
@@ -488,16 +472,12 @@ export class Navigator {
     this.buildKeys(false);
     head.append(this.keysEl);
 
-    // ONE scroll region. Stack and Census replace the long season score inside
-    // it instead of introducing nested scrollers or competing with that list.
+    // ONE scroll region. The Stack replaces the long season score inside it
+    // instead of introducing nested scrollers or competing with that list.
     this.list = document.createElement("div");
     this.list.id = "nav-list";
     root.append(this.list);
     this.list.append(this.buildStack(data));
-    this.censusEl = document.createElement("section");
-    this.censusEl.id = "census-panel";
-    this.censusEl.hidden = true;
-    this.list.append(this.censusEl);
     this.scoreEl = document.createElement("div");
     this.scoreEl.id = "nav-score";
     this.list.append(this.scoreEl);
@@ -747,107 +727,7 @@ export class Navigator {
     this.allBtn.classList.toggle("on", allAvailable);
   }
 
-  /** The Census's literal apparatus belongs to the presenter, not on top of
-   * the audience court. It is generated from the same classification maps as
-   * the hand and occupies the rail's one scroll region. */
-  private syncCensus(year: number | null, phase: number): void {
-    const season = year === null ? null : this.data.byYear.get(year) ?? null;
-    const currentTaxonomy = season
-      ? year === WINDOW_YEAR
-        ? censusStops(season, this.data.taxonomyColumns,
-            this.schedule.byYear.get(year)?.duration ?? 1)
-          .find((stop) => phase >= stop.from && phase < stop.to)?.taxonomy ?? null
-        : season.active_taxonomy
-      : null;
-    const key = currentTaxonomy ?? "machine-saw";
-    if (year === this.shownCensusYear && key === this.shownCensusTaxonomy) return;
-    this.shownCensusYear = year;
-    this.shownCensusTaxonomy = key;
-    this.censusEl.textContent = "";
-
-    const title = document.createElement("h2");
-    title.textContent = season ? `${season.season} · THE CENSUS` : "THE CENSUS";
-    this.censusEl.append(title);
-    if (!season) return;
-
-    const summary = document.createElement("p");
-    summary.textContent = `${season.attempts.toLocaleString()} SHOTS · `
-      + `${season.vocabulary.categories_total.toLocaleString()} CATEGORIES`;
-    this.censusEl.append(summary);
-
-    const appendSection = (
-      headingText: string,
-      rows: readonly (readonly [string, string])[],
-      active = false,
-    ): void => {
-      const heading = document.createElement("h3");
-      heading.textContent = active ? `◆ ${headingText}` : headingText;
-      this.censusEl.append(heading);
-      for (const [name, rendered] of rows) {
-        const row = document.createElement("p");
-        row.className = "census-row";
-        const label = document.createElement("span");
-        label.textContent = name;
-        const value = document.createElement("span");
-        value.textContent = rendered;
-        row.append(label, value);
-        this.censusEl.append(row);
-      }
-    };
-
-    for (const taxonomy of Object.keys(this.data.taxonomyColumns)) {
-      const source = this.data.taxonomyColumns[taxonomy] ?? taxonomy;
-      const counts = season.classification[taxonomy] ?? {};
-      const total = Object.values(counts).reduce((sum, n) => sum + n, 0) || 1;
-      appendSection(
-        `${taxonomy} · ${source}`,
-        Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .map(([name, count]) => [
-            name,
-            `${count.toLocaleString()} · ${(100 * count / total).toFixed(1)}%`,
-          ] as const),
-        taxonomy === currentTaxonomy,
-      );
-
-      // PLACEMENT was part of the canvas apparatus even though it is not one
-      // of the record's six taxonomy columns. Keep it in the same place in the
-      // presenter-owned copy: after AREA, before DESCRIPTION.
-      if (taxonomy === "AREA") {
-        const sentinel = season.resolution.rim_sentinel;
-        const unplaced = sentinel?.is_refusal ? sentinel.n : 0;
-        const located = season.attempts - unplaced;
-        appendSection("PLACEMENT", [
-          ["Located", `${located.toLocaleString()} · ${(100 * located / season.attempts).toFixed(1)}%`],
-          ["No place given", `${unplaced.toLocaleString()} · ${(100 * unplaced / season.attempts).toFixed(1)}%`],
-        ]);
-      }
-    }
-
-    // The old apparatus ended with the Window's material inventory. Moving
-    // the tables into the rail must move this evidence too, not strand it in a
-    // dead canvas helper.
-    if (year === WINDOW_YEAR && this.data.window) {
-      const inv = this.data.window.inventory;
-      appendSection("THE MACHINE SAW", [
-        ["Moments", inv.moments.toLocaleString()],
-        ["Body positions", inv.body_positions.toLocaleString()],
-        ["Miles run", inv.miles_run.toLocaleString()],
-        ["Hours tracked", inv.hours_tracked.toLocaleString()],
-        ["Touches", inv.touches.toLocaleString()],
-        ["Passes", inv.passes.toLocaleString()],
-        ["Drives", inv.drives.toLocaleString()],
-      ]);
-      const positions = factNum(this.data.facts, "schema.positions_per_shot");
-      const full = factNum(this.data.facts, "season.games_full");
-      appendSection("THE RECORD KEPT", [
-        ["Positions per shot", positions.toLocaleString()],
-        [`Games of ${full.toLocaleString()}`, this.data.window.corpus.games_parsed.toLocaleString()],
-      ]);
-    }
-  }
-
-  /** Rebuild the window's sub-stop rows for the pinned hand (or the shared
+/** Rebuild the window's sub-stop rows for the pinned hand (or the shared
    *  map when released). Only `update()` calls this, and only on a pin
    *  change, so the rail's DOM is untouched while nothing moved. */
   private buildWindowStops(pin: ModeId | null): void {
@@ -962,14 +842,9 @@ export class Navigator {
     if (this.handEl.textContent !== hand) this.handEl.textContent = hand;
 
     const pin = this.transport.pinned();
-    const activeMode = this.transport.activeMode();
     const stackPanel = pin === "stack";
-    const censusPanel = activeMode === "census";
-    this.root.classList.toggle("census-active", censusPanel);
-    this.scoreEl.hidden = stackPanel || censusPanel;
-    this.censusEl.hidden = !censusPanel;
+    this.scoreEl.hidden = stackPanel;
     this.syncStack(st.year);
-    if (censusPanel) this.syncCensus(st.year, st.phase);
 
     // THE SECOND SCORE: the window's interior follows the pinned hand. The
     // rows are rebuilt only when the pin actually moved.

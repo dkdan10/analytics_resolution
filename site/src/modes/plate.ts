@@ -17,6 +17,7 @@ import {
   plateInk,
   plateStroke,
   possessionFrames,
+  strokePath,
   strokeReach,
   strokeSpans,
   STROKE_START,
@@ -25,10 +26,13 @@ import {
   type Reach,
 } from "../game";
 import { drawInscriptions, drawSlug } from "../inscription";
+import { BONE_RGB } from "../palette";
+import { COURT, type View } from "../plate";
 import { prefixSurface } from "../prefix";
 import { GAME_DRIED, PLATE_WINDOW_FIELD_DIM } from "../scalars";
 import { secondsFor, WINDOW_YEAR } from "../timeline";
 import {
+  CROWD_SPANS,
   PLATE_GAME_FROM_PHASE,
   PLATE_GAME_TO_PHASE,
   PLATE_SHELL_FULL_PHASE,
@@ -41,6 +45,7 @@ import {
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue } from "./shared";
 import { drawQuarrel } from "./stack";
+import { canvasAt, crowdOf, nightLaid, seasonLaid, type Crowd, type Laid } from "./crowd";
 import type { Frame } from "./types";
 
 /**
@@ -58,6 +63,85 @@ function windowFieldKept(phase: number): number {
     (Math.min(phase, PLATE_SHELL_FULL_PHASE) - pClose.from)
     / (pClose.to - pClose.from)));
   return 1 - PLATE_WINDOW_FIELD_DIM * Math.min(1, phase * 4) * (1 - release);
+}
+
+// --- the crowd, as strikes -----------------------------------------------------
+
+/** How much of a struck possession stays on the plate once it has dried. */
+const STRIKE_DRIED = 0.5;
+/** How bright the part of a path still being struck is, against a dried one. */
+const STRIKE_LIT = 1;
+/** How much of its path a strike lights behind its head, in frames of the feed. */
+const STRIKE_FRAMES = 30;
+/** How many possessions one cached step of a layer carries. */
+const STRIKE_STEP = 16;
+
+/** One path of the crowd in the plate's bone: bodies thin, the ball wider. */
+function strikeLine(
+  ctx: CanvasRenderingContext2D, view: View, c: Crowd, i: number,
+  head: Reach, tail: Reach, alpha: number, lit: boolean,
+): void {
+  const ball = c.s.kind[i] === 1;
+  ctx.strokeStyle = `rgba(${BONE_RGB}, ${Math.min(1, alpha * (ball ? 0.4 : 0.15))})`;
+  ctx.lineWidth = Math.max(1, view.scale * 0.55) * (ball ? 1.4 : 1) * (lit ? 1.5 : 1);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (strokePath(ctx, view, c.s, i, head, tail)) ctx.stroke();
+}
+
+/**
+ * The crowd on the plate. A possession is struck in: the part of each path
+ * just behind its head is lit, the rest is already the dried line it will
+ * stay as. Dried possessions are kept on a cached surface, a step at a time,
+ * so the plate holds every one that has landed and only the ones in flight
+ * are drawn each frame.
+ */
+function drawStrikes(f: Frame, c: Crowd, sec: number, env: number): void {
+  if (env <= 0.002) return;
+  const { ctx, view, dpr } = f;
+  const dw = Math.max(1, Math.round(view.width * dpr));
+  const dh = Math.max(1, Math.round(view.height * dpr));
+  const geom = `${Math.round(view.width)}x${Math.round(view.height)}|${dpr}`;
+  const layers: ["night" | "season", Laid][] = [
+    ["night", nightLaid(c, CROWD_SPANS, sec)],
+    ["season", seasonLaid(c, CROWD_SPANS, sec)],
+  ];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(view.sx(COURT.x0), view.sy(COURT.y1),
+    view.s(COURT.x1 - COURT.x0), view.s(COURT.y1 - COURT.y0));
+  ctx.clip();
+  for (const [layer, laid] of layers) {
+    const whole = (cx: CanvasRenderingContext2D, from: number, to: number): void => {
+      for (let j = from; j < to; j++) {
+        const cv = canvasAt(c, layer, j);
+        for (let i = c.first[cv]!; i < c.first[cv]! + c.count[cv]!; i++) {
+          strikeLine(cx, view, c, i, WHOLE_STROKE, STROKE_START, 1, false);
+        }
+      }
+    };
+    const steps = Math.floor(laid.done / STRIKE_STEP);
+    const dried = prefixSurface(
+      `plate.crowd.${layer}|${c.s.n}|${geom}`, steps, dw, dh, dpr, STRIKE_STEP, whole);
+    ctx.globalAlpha = Math.min(1, env * STRIKE_DRIED);
+    if (dried) ctx.drawImage(dried, 0, 0, view.width, view.height);
+    whole(ctx, steps * STRIKE_STEP, laid.done);
+    for (const { at, frames } of laid.live) {
+      const cv = canvasAt(c, layer, at);
+      // The light leaves the path as the possession ends, so a finished
+      // strike does not go out in one frame.
+      const leaving = Math.min(1, (c.frames - frames) / 20);
+      for (let i = c.first[cv]!; i < c.first[cv]! + c.count[cv]!; i++) {
+        const head = strokeReach(c.s, i, frames);
+        ctx.globalAlpha = Math.min(1, env * STRIKE_DRIED);
+        strikeLine(ctx, view, c, i, head, STROKE_START, 1, false);
+        ctx.globalAlpha = Math.min(1, env * leaving);
+        strikeLine(ctx, view, c, i, head, strokeReach(c.s, i, frames - STRIKE_FRAMES),
+          STRIKE_LIT * 6, true);
+      }
+    }
+  }
+  ctx.restore();
 }
 
 export function drawPlateHand(f: Frame): void {
@@ -222,7 +306,13 @@ export function drawPlateHand(f: Frame): void {
     drawGameEvents(ctx, view, gf, gameFrame, env * GAME_DRIED);
     drawGameEventsWet(ctx, view, gf, gameFrame, env,
       { from: pos.f0, to: clipUpto }, (u) => gameWetness(ageOf(u)));
+  }
 
+  // THE NIGHT AND THE SEASON: the crowd of possessions, struck onto the plate.
+  const cf = data.crowdFile;
+  const cs = st.act === 3 && cf ? data.crowd() : null;
+  if (cf && cs) {
+    drawStrikes(f, crowdOf(cs, cf), p * secondsFor(year), remains * (1 - withdrawU));
   }
 
   if (inWindow && data.traces) {

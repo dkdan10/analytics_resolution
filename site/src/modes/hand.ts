@@ -99,7 +99,7 @@
  */
 
 import {
-  factNum, type Measures, type PaintFile, type Slate, type Strokes, type WindowFile,
+  factNum, type Measures, type PaintFile, type Strokes, type WindowFile,
 } from "../data";
 import {
   drawGameEventsWet,
@@ -108,7 +108,6 @@ import {
   gameTotalFrames,
   gameWetness,
   possessionFrames,
-  strokeFrames,
   strokeReach,
   strokeSpans,
   STROKE_START,
@@ -133,7 +132,6 @@ import {
   DROP_MIN_R,
   FILAMENT_ALPHA_CAP,
   FILAMENT_ALPHA_K,
-  ONE_INK,
   GAME_DRIED,
   KEPT_OVER_PAINT,
   POOL_ALPHA_CAP,
@@ -147,15 +145,17 @@ import {
   SPLOTCH_MAX_R,
   SPLOTCH_MIN_R,
   SPLOTCH_VISIBLE,
-  WET_STROKES,
 } from "../scalars";
 import { secondsFor, WINDOW_YEAR } from "../timeline";
 import { pinCoordOf } from "./fieldlayer";
 import {
-  arrivedExact, arrivedThrough, cumulativeByDay, drawActCue, seasonClock,
+  arrivedThrough, cumulativeByDay, drawActCue, seasonClock,
 } from "./shared";
+import { canvasAt, crowdOf, CROWD_LAYERS, layerLaid, type Crowd } from "./crowd";
+import { spell } from "./players";
 import type { Frame } from "./types";
 import {
+  CROWD_SPANS_FROM_ONE,
   HAND_INVENTORY_FULL_CLOSE_LOCAL,
   HAND_NIGHT_SECONDS,
   HAND_NIGHT_GROUND_ALPHA,
@@ -202,9 +202,6 @@ const BONE = BONE_RGB.split(",").map((v) => Number(v.trim()));
  * tessellation the per-drop version never does.
  */
 const DROP_STEP = 2048;
-/** The same, for strokes. Smaller, because the tail is also the wet edge — the
- *  gesture still being laid — and it is redrawn at a partial length. */
-const STROKE_STEP = 128;
 
 export interface Regimes {
   v10: number;
@@ -402,6 +399,7 @@ export function paintStroke(
   r: Regimes,
   tail: Reach = STROKE_START,
   ink = 1,
+  bore = 1,
 ): void {
   const first = s.first[i]!;
   const n = s.count[i]!;
@@ -429,10 +427,12 @@ export function paintStroke(
     // points survived.
     const v = arcT / 10 / (dt / 25);
     const seg = filament(v, r);
-    // `ink` is ONE_INK's beat-local envelope (default 1 everywhere else): a
-    // lone possession at the conserved flow sat within a hair of the plate's
-    // black. The segment ceiling still caps it.
-    const rad = seg.rad;
+    // `ink` multiplies the flow (default 1): a lone possession at the flow
+    // tuned for thousands of strokes sits within a hair of the plate's black,
+    // and a season of them floods. The segment ceiling still caps it.
+    // `bore` narrows or widens the filament for a layer whose stroke count
+    // is far from the one the bore was chosen on (default 1 everywhere else).
+    const rad = seg.rad * bore;
     const alpha = Math.min(FILAMENT_ALPHA_CAP, seg.alpha * ink);
 
     const x0 = view.sx(s.x[a]!);
@@ -630,30 +630,93 @@ function drawCompletedPaintStroke(
   }
 }
 
-/**
- * THE SLATE, drawn. Progress is a pure function of the beat's own seconds:
- * each path begins at its span-local start offset and its head travels each
- * stored segment in that segment's own measured dt (`game.ts:strokeReach`,
- * the walk every stroke shares), so one second of beat is one second of
- * night and nothing is eased or compressed. The marks are the paint's own —
- * `paintStroke` with the same measured regimes — because the slate is the
- * same instrument reading the same kind of motion; only the population is
- * the night's. Redrawn live each frame: the night's whole vertex population
- * is small (`slate.json:vertices`), and nothing is cached or remembered.
- */
-function drawSlate(ctx: CanvasRenderingContext2D, view: View, sl: Slate,
-                   elapsedFrames: number, alpha: number, r: Regimes): void {
-  if (elapsedFrames <= 0 || alpha <= 0.002) return;
+/** The ink the crowd's strokes carry, against the flow one stroke of the
+ *  paint is tuned for. The night holds about as many strokes as the paint was
+ *  tuned on and takes that flow whole; the season holds ten times as many and
+ *  takes less each, so the floor thickens through the season rather than
+ *  closing over in its first days. */
+const CROWD_INK = { night: 1.2, season: 0.3 } as const;
+/** And how wide, against the paint's own bore. Ten times the strokes at the
+ *  paint's bore close over into flat colour; as threads they stay a tangle. */
+const CROWD_BORE = { night: 0.7, season: 0.45 } as const;
+/** A possession is wet while it is being laid: it goes down at this ink and
+ *  dries to its layer's own by the time its last frame is down, so the ones
+ *  in motion can be picked out over a floor that is already covered. */
+const WET_INK = 4;
+/** The one possession, alone on the floor: the flow is tuned for thousands
+ *  of strokes, and eleven of them at that flow can hardly be seen. */
+const ONE_FLOW = 12;
+const ONE_BORE = 1.4;
+/** How many possessions one cached step of a crowd layer carries. */
+const CROWD_STEP = 32;
+const HAND_CROWD_SPANS = CROWD_SPANS_FROM_ONE;
+
+/** A dark band behind a caption that is drawn over paint, so it can be read. */
+function captionBand(f: Frame, y: number, lines: number, alpha: number): void {
+  if (alpha <= 0.002) return;
+  const { ctx, view } = f;
+  const top = view.sy(y + 26);
+  const height = view.s(34 + lines * 26);
+  const g = ctx.createLinearGradient(0, top, 0, top + height);
+  const ink = Math.min(0.82, alpha);
+  g.addColorStop(0, "rgba(8, 8, 8, 0)");
+  g.addColorStop(0.22, `rgba(8, 8, 8, ${ink})`);
+  g.addColorStop(0.78, `rgba(8, 8, 8, ${ink})`);
+  g.addColorStop(1, "rgba(8, 8, 8, 0)");
   ctx.save();
-  ctx.globalAlpha = Math.min(1, alpha);
-  for (let i = 0; i < sl.n; i++) {
-    const rel = elapsedFrames - sl.start[i]!;
-    if (rel <= 0) continue;
-    const head = strokeReach(sl, i, rel);
-    if (head >= sl.count[i]! - 1) {
-      drawCompletedPaintStroke(ctx, view, sl, i, r);
-    } else {
-      paintStroke(ctx, view, sl, i, head, r);
+  ctx.fillStyle = g;
+  ctx.fillRect(view.sx(COURT.x0), top, view.s(COURT.x1 - COURT.x0), height);
+  ctx.restore();
+}
+
+/**
+ * The crowd in the ink. Whole possessions are kept on a cached surface a
+ * step at a time; the ones still being laid are painted over it each frame,
+ * in the same order, so the picture at an instant does not depend on how the
+ * instant was reached.
+ */
+function drawCrowdPaint(f: Frame, c: Crowd, sec: number, alpha: number, sp: Regimes): void {
+  if (alpha <= 0.002) return;
+  const { ctx, view, dpr } = f;
+  const dw = Math.max(1, Math.round(view.width * dpr));
+  const dh = Math.max(1, Math.round(view.height * dpr));
+  const geom = `${Math.round(view.width)}x${Math.round(view.height)}|${dpr}`;
+  const canvas = (
+    cx: CanvasRenderingContext2D, cv: number, frames: number, ink: number, bore: number,
+  ): void => {
+    const from = c.first[cv]!;
+    const to = from + c.count[cv]!;
+    for (const ballPass of [false, true]) {
+      for (let i = from; i < to; i++) {
+        if ((c.s.kind[i] === 1) !== ballPass) continue;
+        paintStroke(cx, view, c.s, i,
+          frames >= c.frames ? WHOLE_STROKE : strokeReach(c.s, i, frames), sp,
+          STROKE_START, ink, bore);
+      }
+    }
+  };
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(view.sx(COURT.x0), view.sy(COURT.y1),
+    view.s(COURT.x1 - COURT.x0), view.s(COURT.y1 - COURT.y0));
+  ctx.clip();
+  for (const layer of CROWD_LAYERS) {
+    const laid = layerLaid(c, layer, HAND_CROWD_SPANS, sec);
+    if (laid.started === 0) continue;
+    const steps = Math.floor(laid.done / CROWD_STEP);
+    const whole = prefixSurface(
+      `hand.crowd.${layer}|${assetId(c.s)}|${geom}`, steps, dw, dh, dpr, CROWD_STEP,
+      (cx, a, b) => {
+        for (let j = a; j < b; j++) canvas(cx, canvasAt(c, layer, j), c.frames, CROWD_INK[layer], CROWD_BORE[layer]);
+      });
+    ctx.globalAlpha = Math.min(1, alpha);
+    if (whole) ctx.drawImage(whole, 0, 0, view.width, view.height);
+    for (let j = steps * CROWD_STEP; j < laid.started; j++) {
+      ctx.globalAlpha = Math.min(1, alpha);
+      const given = laid.frames(j);
+      const wet = Math.max(0, 1 - given / c.frames) ** 1.5;
+      canvas(ctx, canvasAt(c, layer, j), given,
+        CROWD_INK[layer] + (WET_INK - CROWD_INK[layer]) * wet, CROWD_BORE[layer]);
     }
   }
   ctx.restore();
@@ -874,7 +937,7 @@ export function drawHandHand(f: Frame): void {
   // The season after the window, while the window's own drops recede under it.
   const leaving = st.prev === WINDOW_YEAR && data.window !== null;
   const handScore = handWindowPhases(data.slateFile?.span.seconds ?? HAND_NIGHT_SECONDS);
-  const [, beatGame, beatNight, beatSeason] = handScore;
+  const [, beatGame, , beatSeason] = handScore;
   const w = data.window;
   const m = inWindow ? data.measures() : null;
   const span = inWindow && m ? m.day[m.n - 1]! : 0;
@@ -899,7 +962,7 @@ export function drawHandHand(f: Frame): void {
     // THE PREVIOUS SHEET RECEDES UNDER THE NEW RECORD.
     // The drop layer drew only the current year, so the plate bared to the
     // engraving at every season turnover — unsanctioned mini-cuts in a piece
-    // whose one cut is 2010-11, and THE CENSUS documents its identical
+    // whose one cut is 2010-11, and THE LEDGER documents its identical
     // emptying where this hand had no sentence. Now the outgoing season's
     // COMPLETED sheet fades beneath the incoming season's accumulating drops:
     // the incoming side stays an accumulation (the thing this hand is kept
@@ -1080,44 +1143,20 @@ export function drawHandHand(f: Frame): void {
       // itself, record for record, no double-deposit and no recede.
       const oneFrames = windowOneClipSeconds(st.phase) * gf.hz;
       const clipUpto = Math.min(pos.f1, pos.f0 + oneFrames);
-      // ONE_INK: the beat-local envelope (declared in src/scalars.ts). Full
-      // through the ONE beat, fading out across the game phase as the eased
-      // walk re-lays the same records at the conserved flow, and no boosted
-      // segment survives past the beat it argues.
-      const oneInk = 1 + (ONE_INK - 1) * (1 - win.game);
+      // Every body and the ball of one play, in the Hand's own ink at
+      // ONE_FLOW and ONE_BORE so eleven strokes can be read alone. It stays
+      // on the floor: it is the first paint there, and the night and the
+      // season go over it.
       ctx.save();
       ctx.globalAlpha = gEnv;
-      for (let i = 0; gameFrame < clipUpto && i < gm.n; i++) {
-        const at0 = sp.start[i]!;
-        if (at0 >= clipUpto) continue;
-        const end = at0 + sp.dur[i]!;
-        if (end <= pos.f0) continue;
-        // A TIME-clip on both sides: a stroke that began before the
-        // possession draws only from the possession's own first frame, and
-        // one the clip has not entered has both ends at one place and draws
-        // nothing — as does one the walk has carried past the clip's head.
-        const from = strokeReach(gm, i, pos.f0 - at0);
-        const walked = at0 < gameFrame ? strokeReach(gm, i, gameFrame - at0) : STROKE_START;
-        paintStroke(ctx, view, gm, i, strokeReach(gm, i, clipUpto - at0), r,
-          walked > from ? walked : from, oneInk);
-      }
-      // The possession keeps ONE_INK's lift through the hand-over and into
-      // its drying. The walk re-lays these records at the conserved flow,
-      // which alone would drop the lift in the frame the walk arrives; so the
-      // part of the possession the walk has re-laid takes the difference as
-      // one more deposit, at the stroke's own wetness, and the lift dries
-      // away with the stroke instead of ahead of it.
-      if (oneInk > 1 && gameFrame > pos.f0) {
-        const relaid = Math.min(gameFrame, clipUpto);
+      for (const ballPass of [false, true]) {
         for (let i = 0; i < gm.n; i++) {
+          if ((gm.kind[i] === 1) !== ballPass) continue;
           const at0 = sp.start[i]!;
-          if (at0 >= relaid) continue;
+          if (at0 >= clipUpto) continue;
           if (at0 + sp.dur[i]! <= pos.f0) continue;
-          const wetness = gameWetness(ageOf(sp.endU[i]!));
-          if (!(wetness > 0)) continue;
-          ctx.globalAlpha = gEnv * wetness;
-          paintStroke(ctx, view, gm, i, strokeReach(gm, i, relaid - at0), r,
-            strokeReach(gm, i, pos.f0 - at0), oneInk - 1);
+          paintStroke(ctx, view, gm, i, strokeReach(gm, i, clipUpto - at0), r,
+            strokeReach(gm, i, pos.f0 - at0), ONE_FLOW, ONE_BORE);
         }
       }
       ctx.restore();
@@ -1131,68 +1170,25 @@ export function drawHandHand(f: Frame): void {
         { from: pos.f0, to: clipUpto }, (u) => gameWetness(ageOf(u)));
     }
 
-    const offsets = paint.day_offsets;
-    const last = offsets[offsets.length - 1] ?? 0;
-    const cum = cumulativeByDay(s, s.day, s.n, (d) => offsets[d] ?? 0, last);
-    // The paint arrives with the season's calendar alone: the opening
-    // beat's material is the game artifact's possession above, and the
-    // paint's own first canvas does not double it. The day-exclusive
-    // arrival opens the season beat empty, so nothing is resident until the
-    // calendar takes over.
-    // Exact, not rounded to a whole stroke: the newest stroke's head is drawn
-    // from the part, and rounded it would wait and then move a stroke at once.
-    const laidTo = arrivedExact(cum, (win.dayFrac / (span + 1)) * (last + 1));
-
-    // The bake holds only strokes that have finished being drawn. A stroke is
-    // still partial until WET_STROKES more have arrived behind it, and a bake
-    // that took it earlier showed it whole a moment before it was.
-    const steps = Math.floor(Math.max(0, laidTo - WET_STROKES + 1) / STROKE_STEP);
-    const baked = prefixSurface(
-      `hand.paint|${assetId(s)}|${geom}`,
-      steps, dw, dh, dpr, STROKE_STEP,
-      (c, a, b) => {
-        for (let i = a; i < Math.min(b, s.n); i++) paintStroke(c, view, s, i, WHOLE_STROKE, r);
-      },
-    );
-    // The close takes the paint back off the plate rather than fading it out.
+    // THE NIGHT AND THE SEASON: the crowd of possessions in the ink, a
+    // night of them and then the season's, each laid over the last. The close
+    // takes the paint back off the plate rather than fading it out.
     const wet = remains * (1 - win.wash);
-    if (baked) blit(ctx, baked, view, wet);
-    ctx.save();
-    ctx.globalAlpha = wet;
-    // Arrival stops when the calendar does, and the last few strokes would be
-    // left part-drawn for the whole close: heads standing between two vertices
-    // under a line that says every vertex is a recorded position. So once the
-    // season beat has ended they finish at true rate, a second of the close
-    // for a second of the stroke. Nothing until then, so the edge does not
-    // jump when it starts.
-    const finishing = Math.max(0, st.phase - beatSeason.to) * secondsFor(WINDOW_YEAR)
-      / paint.stroke_seconds;
-    for (let i = steps * STROKE_STEP; i < Math.min(s.n, laidTo); i++) {
-      // How much of its own recorded time this stroke has been given: all of
-      // it by the time WET_STROKES more have arrived.
-      const given = Math.min(1, (laidTo - i) / WET_STROKES + finishing);
-      if (given >= 1) drawCompletedPaintStroke(ctx, view, s, i, r);
-      else paintStroke(ctx, view, s, i, strokeReach(s, i, given * strokeFrames(s, i)), r);
-    }
-    ctx.restore();
-
-    // THE NIGHT: the slate — every trackable body of the Dec 5 games at the
-    // found span of maximum simultaneous play, moving at true rate (one
-    // second of phase is one second of night), laid with the paint's own
-    // physics. It PERSISTS once settled (its settling is content, and a
-    // recede would be the kind of reset the piece rejects) — the
-    // close's wash is the one clearing, through the same `wet` multiplier
-    // the paint already carries. The viewer is meant to fail to watch it:
-    // one possession at this scale is followable — the opening phase proves
-    // that deliberately — and five games at once is the machine's ordinary
-    // Saturday night.
-    const sl = data.slate();
-    const sf = data.slateFile;
-    if (sl && sf && win.night > 0) {
-      const nightSeconds = Math.max(0, st.phase - beatNight.from)
-        * secondsFor(WINDOW_YEAR);
-      const nightGround = st.phase >= beatSeason.from ? HAND_NIGHT_GROUND_ALPHA : 1;
-      drawSlate(ctx, view, sl, nightSeconds * sf.span.hz, wet * nightGround, r);
+    const cf = data.crowdFile;
+    const crowdStrokes = cf ? data.crowd() : null;
+    if (cf && crowdStrokes) {
+      drawCrowdPaint(f, crowdOf(crowdStrokes, cf),
+        st.phase * secondsFor(WINDOW_YEAR), wet, r);
+      const nightSec = st.phase * secondsFor(WINDOW_YEAR);
+      const said = Math.min(1, Math.max(0, (nightSec - HAND_CROWD_SPANS.nightFrom) / 1.5))
+        * Math.min(1, Math.max(0, (HAND_CROWD_SPANS.nightTo - nightSec) / 1.5));
+      if (said > 0) {
+        captionBand(f, 330, 2, remains * said);
+        drawSlug(ctx, view, [
+          `${cf.night.date} · ${cf.night_canvases} POSSESSIONS FROM ONE NIGHT`,
+          `EVERY PLAYER AND THE BALL IN THE ${spell(cf.stroke_seconds)} SECONDS BEFORE A SHOT`,
+        ], { x: 0, y: 330 }, remains * said, "voice");
+      }
     }
 
     // THE NIGHT's own endings: the slate date's calipers-as-drops, layering
@@ -1205,6 +1201,7 @@ export function drawHandHand(f: Frame): void {
     // is empty by arithmetic once the calendar passes the slate's day —
     // never by an alpha fade of filed records. Day bounds come from the
     // artifact's own day key.
+    const sf = data.slateFile;
     if (m && w && sf && win.night > 0) {
       const mcum = cumulativeByDay(m, m.day, m.n, (d) => d, span);
       const nfrom = sf.day > 0 ? mcum[sf.day - 1]! : 0;
@@ -1230,8 +1227,9 @@ export function drawHandHand(f: Frame): void {
     if (dropSurface && win.kept > 0) blit(ctx, dropSurface, view, remains * win.kept * KEPT_OVER_PAINT);
 
     if (win.inventory > 0) {
+      captionBand(f, 330, 2, remains * win.inventory * (1 - win.wash));
       drawSlug(ctx, view, [
-        `${paint.strokes.toLocaleString()} STROKES · ${paint.canvases} POSSESSIONS`,
+        `${(cf ?? paint).strokes.toLocaleString()} STROKES · ${(cf ?? paint).canvases.toLocaleString()} POSSESSIONS`,
         "EVERY VERTEX A POSITION THE MACHINE RECORDED",
       ], { x: 0, y: 330 }, remains * win.inventory);
     }

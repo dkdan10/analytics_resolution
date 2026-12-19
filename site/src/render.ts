@@ -14,7 +14,9 @@
 import { factExternal, type Loaded } from "./data";
 import { setContextDisplay, type DisplayProfile } from "./display";
 import { drawSettledInscriptions, drawSlug, type Inscription } from "./inscription";
-import { drawHand, modeAt, openingFieldOf, windowReadsOf, type ModeId } from "./modes";
+import {
+  drawHand, modeAt, openingFieldOf, windowReadsOf, type ModeId,
+} from "./modes";
 import { prewarmOpening } from "./modes/fieldlayer";
 import { completedStackState, NO_OPS, type StackRenderState } from "./modes/operations";
 import { GROUND } from "./palette";
@@ -44,7 +46,7 @@ function ramp(p: number, a: number, b: number, c: number, d: number): number {
 }
 
 /** How much of the prelude the court takes to arrive. */
-export const PRELUDE_ENGRAVING = 0.62;
+export const PRELUDE_ENGRAVING = 0.35;
 
 /**
  * The one cut this piece is allowed, given the beat that says what it IS.
@@ -140,6 +142,8 @@ export function askAhead(
   if (st.next === null) return;
   data.prefetchPoints(st.next);
   if (data.byYear.get(st.next)?.points_by_day) {
+    // The rendering that will draw it: the one drawing now, since a pass is
+    // one rendering from its first season to its last.
     data.prefetchWindow(windowReadsOf(modeAt(t, schedule, modeOverride)));
   }
 }
@@ -164,7 +168,7 @@ export function renderTo(
    *  byte-identical. */
   candidate: string | null = null,
   /** Viewer-distance profile; near preserves the original material. */
-  display: DisplayProfile = "near",
+  display: DisplayProfile = "room",
 ): void {
   setContextDisplay(ctx, display);
   const st = stateAt(t, schedule);
@@ -211,9 +215,9 @@ export function renderTo(
     // stands a line of its own type above the arc's crown, wholly clear of the
     // engraving, rather than with its tops on it.
     drawSlug(ctx, view, [`${founded} — ${firstCharted ?? ""}`],
-      { x: 0, y: THREE_R + SLUG_VOICE_TENTHS }, ramp(p, 0.14, 0.30, 0.80, 0.97), "voice");
+      { x: 0, y: THREE_R + SLUG_VOICE_TENTHS }, ramp(p, 0.06, 0.2, 0.84, 0.97), "voice");
     drawSlug(ctx, view, ["NO SHOT WAS GIVEN A PLACE"],
-      { x: 0, y: 176 }, ramp(p, 0.44, 0.62, 0.84, 0.99), "voice");
+      { x: 0, y: 176 }, ramp(p, 0.26, 0.42, 0.86, 0.99), "voice");
     // No hand draws here, so none is building ahead of the first season: the
     // prelude does it for the hand about to play. After every draw of this
     // frame, and it takes no context.
@@ -252,7 +256,8 @@ export function renderTo(
   // ground, the prelude, the era's arc.
   if (remains > 0.001) {
     drawHand(modeAt(t, schedule, modeOverride), {
-      ctx, view, dpr, st, data, schedule, inscriptions, remains,
+      ctx, view, dpr, st, data, schedule, inscriptions,
+      remains,
       talk, navVisible, display, stack, candidate,
     });
   }

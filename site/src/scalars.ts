@@ -38,7 +38,7 @@
  *
  * SCOPE IS DELIBERATELY PARTIAL AND SAYING SO IS PART OF THE DISCLOSURE. The
  * list covers the layers that deposit marks, plus the type ranks the piece
- * speaks at (`inscription.ts`), plus `modes/ledger.ts`, `modes/census.ts` and
+ * speaks at (`inscription.ts`), plus `modes/ledger.ts`, `modes/filing.ts` and
  * `palette.ts`. It does NOT cover composition — where a slug sits, how long a
  * numeral holds before it migrates, which act a thing appears in.
  *
@@ -67,7 +67,7 @@ export const SCALARS = {
   // --- field.ts — every shot, baked into one image -------------------------
   TONE_K: {
     class: "authored",
-    value: 35000,
+    value: 90000,
     material: true,
     controls:
       "the tone curve's slope: how fast a coordinate's share of its season " +
@@ -536,21 +536,6 @@ export const SCALARS = {
     material: true,
     controls: "how much of DRIP reaches opacity rather than width when ink is split between the two.",
   },
-  ONE_INK: {
-    class: "authored",
-    value: 3,
-    material: true,
-    controls:
-      "ink multiplier on THE HAND's possession clip through the ONE beat, fading " +
-      "out across the game phase as the walk re-lays the same records. DRIP is " +
-      "tuned for thousands of strokes and a LONE possession at that flow sits " +
-      "within ~20/255 of the plate's black (measured: the beat's argument " +
-      "was not on screen). This KNOWINGLY bends the one-conserved-DRIP rule for " +
-      "exactly one beat, and says so here; the capped segment ceiling still " +
-      "applies above it. Where the walk has re-laid a possession stroke the " +
-      "lift stays on it while it is wet and dries away with it over " +
-      "GAME_WET_SECONDS, so the re-laying does not drop it in one frame.",
-  },
   BEAD_CAP: {
     class: "authored",
     value: 24,
@@ -721,47 +706,9 @@ export const SCALARS = {
       "half-length of the serif at each end of a caliper, in pixels. The serifs " +
       "are what make the segment read as a measurement rather than as a line.",
   },
-  CALIPER_SERIF_FLOOD: {
-    class: "authored",
-    value: 1.8,
-    material: true,
-    controls: "the same serif during the flood, where 150 calipers are on the plate at once.",
-  },
-  CALIPER_SERIF_CLOSE: {
-    class: "authored",
-    value: 2.2,
-    material: true,
-    controls: "the serif over the closing beat, as the calipers come back off the floor.",
-  },
-  DEFENDER_RING_R: {
-    class: "authored",
-    value: 9,
-    material: true,
-    controls:
-      "the defender's ring, in court tenths — open and never filled, because the " +
-      "feed gave the ball a third dimension and the players none.",
-  },
-  HERO_ALPHA: {
-    class: "authored",
-    value: 0.85,
-    material: true,
-    controls: "the opening beat's caliper strength, where one shot is being watched.",
-  },
-  HERO_RING_ALPHA: {
-    class: "authored",
-    value: 0.7,
-    material: true,
-    controls: "the defender ring's strength against its caliper.",
-  },
-  HERO_PATH_ALPHA: {
-    class: "authored",
-    value: 0.16,
-    material: true,
-    controls: "the ground the defender has already covered, faint enough that the closing reads as the subject.",
-  },
   FLOOD_ALPHA_BASE: {
     class: "authored",
-    value: 0.045,
+    value: 0.1,
     material: true,
     controls:
       "the strength of an accumulated caliper behind the flood's leading edge — " +
@@ -769,15 +716,9 @@ export const SCALARS = {
   },
   FLOOD_ALPHA_FRESH: {
     class: "authored",
-    value: 0.34,
+    value: 0.42,
     material: true,
     controls: "the extra strength of the newest caliper at the flood's edge.",
-  },
-  CLOSE_ALPHA: {
-    class: "authored",
-    value: 0.25,
-    material: true,
-    controls: "the calipers' strength over the closing beat, as the plate is emptied.",
   },
   // THE INSTANT's scalars (INSTANT_LINE_ALPHA, INSTANT_CUT_ALPHA,
   // INSTANT_BAND_HALF_W, BUCKET_NAME_TENTHS, BUCKET_LABEL_ALPHA, HERO_TAIL)
@@ -790,12 +731,6 @@ export const SCALARS = {
   // beside a mark, not the mark. The rest of the piece's typography is
   // composition and stays outside pass 3 unless its file is listed in
   // check-numbers.mjs's MARK_LAYERS.
-  FIGURE_SUB_ALPHA: {
-    class: "authored",
-    value: 0.55,
-    material: false,
-    controls: "the small caption under a struck figure, against the figure itself.",
-  },
   NAMES_ONLY_ALPHA: {
     class: "authored",
     value: 0.5,
@@ -1026,7 +961,7 @@ export const SCALARS = {
       "the essential court lines and the marks they hold.",
   },
 
-  // --- modes/census.ts — the filing ----------------------------------------
+  // --- modes/filing.ts — a taxonomy filed on the floor (THE STACK's NAME) ----
   //
   // NO POSITION AND NO PROPORTION IS AUTHORED IN THIS HAND. Every place on the
   // plate comes from `seasons.json:classification_place` and every size from a
@@ -1041,7 +976,7 @@ export const SCALARS = {
       "of a season would be struck at. Every word is this times the square root " +
       "of its own share, so the word's AREA is proportional to the shots it " +
       "names - the law drawPin already obeys. Raise it and the biggest " +
-      "categories run off the floor; lower it and the census stops being " +
+      "categories run off the floor; lower it and the filing stops being " +
       "monumental and goes back to being a list.",
   },
   STRIKE_FLOOR_TENTHS: {
@@ -1065,65 +1000,7 @@ export const SCALARS = {
       "smallest member of any season's ninety-per-cent set measures 4.89 tenths, " +
       "just above it.",
   },
-  WORD_CLEAR_PAD: {
-    class: "authored",
-    value: 0.22,
-    material: true,
-    controls:
-      "cap heights of clear floor a struck word demands around itself before " +
-      "another may be laid. The collision test is done in POLAR terms because " +
-      "the words are laid tangent to the hoop, so this pads a radial gap and an " +
-      "angular one at once.",
-  },
-  ROTATE_STEP_RAD: {
-    class: "authored",
-    value: 0.11,
-    material: true,
-    controls:
-      "the bearing step a word is moved by when it collides. BEARING IS THE ONLY " +
-      "FREE VARIABLE: distance from the basket is the quantity this entire piece " +
-      "is about and is never perturbed, and the disclosure line on the plate says " +
-      "so. Smaller steps find more room and cost more tries.",
-  },
-  ROTATE_MAX_RAD: {
-    class: "authored",
-    value: 1.5708,
-    material: true,
-    controls:
-      "how far around its own radius a word may be moved before the plate gives " +
-      "up and does not strike it at all. A quarter turn: past that the word is " +
-      "describing a different part of the floor from the one the record put it " +
-      "in. What it refuses is counted in the footer rather than hidden.",
-  },
-  SIXFOLD_SECONDS: {
-    class: "authored",
-    value: 2.2,
-    material: false,
-    controls:
-      "how long ALL SIX taxonomies are struck at once at a season's opening " +
-      "before five withdraw. It is the 31-to-75 growth made a single perceivable " +
-      "event that recurs thirty times, and it is the only pacing scalar this " +
-      "hand adds.",
-  },
-  SIXFOLD_ALPHA: {
-    class: "authored",
-    value: 0.3,
-    material: true,
-    controls:
-      "how strongly the other five are struck during that moment. Low enough " +
-      "that the floor reads as covered rather than as legible - the point is the " +
-      "DENSITY of six overlapping vocabularies, not any one of them.",
-  },
-  CENSUS_FIELD_DIM: {
-    class: "authored",
-    value: 0.5,
-    material: true,
-    controls:
-      "how far the season's marks are held back beneath the filing. The census " +
-      "is about the marks, so they have to be there; the words are cut into the " +
-      "plate underneath and the marks settle over them.",
-  },
-  CENSUS_TICK_TENTHS: {
+  FILING_TICK_TENTHS: {
     class: "authored",
     value: 9,
     material: true,
@@ -1133,13 +1010,13 @@ export const SCALARS = {
       "constellations never change their count across thirty seasons while the " +
       "sixth breeds - the growth seen rather than read.",
   },
-  CENSUS_TICK_ALPHA: {
+  FILING_TICK_ALPHA: {
     class: "authored",
     value: 0.3,
     material: true,
     controls: "how deeply a tick is cut, against the words above it.",
   },
-  CENSUS_TICK_WEIGHT: {
+  FILING_TICK_WEIGHT: {
     class: "authored",
     value: 1.4,
     material: true,
@@ -1148,36 +1025,7 @@ export const SCALARS = {
       "keeps its weight across window sizes. Heavier than the engraving it is " +
       "cut beside, because a tick stands for a whole category of the record.",
   },
-  CENSUS_WORD_ALPHA: {
-    class: "authored",
-    value: 0.92,
-    material: true,
-    controls:
-      "the struck word's own strength, before the frame's fade. Near the top of " +
-      "the range because these ARE the hand - the tables they replaced were the " +
-      "brightest thing on the plate and read as an overlay.",
-  },
-  MACHINE_SAW_SCALE: {
-    class: "authored",
-    value: 0.6,
-    material: true,
-    controls:
-      "the window's seventh beat - the count of body positions the machine held " +
-      "- as a fraction of the largest a category may be struck at. It is the " +
-      "strongest content the census has and it used to be set in the smallest " +
-      "type on screen, in a gutter. Struck below a full-share word because it is " +
-      "a count and not a share, and nothing here is entitled to the whole floor.",
-  },
-  MACHINE_SAW_SCOPE_OFFSET_PX: {
-    class: "authored",
-    value: 60,
-    material: false,
-    controls:
-      "the pixel offset placing MACHINE SAW's games-parsed scope below its two-line " +
-      "voice. The former 44px offset ran the scope through POSITION PER SHOT at " +
-      "the 1280x720 room profile; this leaves both statements uncontested.",
-  },
-  CENSUS_SHARE_SCALE: {
+  FILING_SHARE_SCALE: {
     class: "authored",
     value: 0.32,
     material: false,
@@ -1187,30 +1035,6 @@ export const SCALARS = {
       "and the numeral only says exactly how much.",
   },
 
-  // --- modes/census.ts — the tally's own type ------------------------------
-  CENSUS_HEAD_ALPHA: {
-    class: "authored",
-    value: 0.75,
-    material: false,
-    controls: "the tally's own heading line - the season and the count classified so far.",
-  },
-  CENSUS_ROW_ALPHA: {
-    class: "authored",
-    value: 0.72,
-    material: false,
-    controls:
-      "a tally row's ink - the receipt column in the gallery, and every row of " +
-      "the full apparatus behind the rail. Above the headings it sits under, " +
-      "because the rows are the content and the heading only says what kind.",
-  },
-  CENSUS_SUB_ALPHA: {
-    class: "authored",
-    value: 0.45,
-    material: false,
-    controls:
-      "the line beneath it, naming how many categories in how many taxonomies. " +
-      "Subordinate, because it describes the machine rather than counting shots.",
-  },
   // --- inscription.ts — how loudly the plate is allowed to speak -----------
   //
   // `drawSlug` is the only way the piece says anything in words, and until now
@@ -1260,20 +1084,20 @@ export const SCALARS = {
     controls:
       "a floor in CSS pixels, the one place slug type is NOT in court units: " +
       "below it the mono face stops resolving at all and the statement is simply " +
-      "lost. It binds on a small window, and it also decides which of THE " +
-      "CENSUS's share figures are struck, on the laptop as well: a figure is left " +
+      "lost. It binds on a small window, and it also decides which of a " +
+      "filing's share figures are struck, on the laptop as well: a figure is left " +
       "out of a filing when its word, once the filing has arrived, would set it " +
       "under this floor.",
   },
   SLUG_VOICE_ALPHA: {
     class: "authored",
-    value: 0.78,
+    value: 0.92,
     material: false,
     controls: "how far the loudest rank is lifted out of the ground it sits on.",
   },
   SLUG_STATEMENT_ALPHA: {
     class: "authored",
-    value: 0.62,
+    value: 0.8,
     material: false,
     controls:
       "the ordinary rank's ink. Every slug in the piece used to be multiplied by " +
@@ -1281,7 +1105,7 @@ export const SCALARS = {
   },
   SLUG_ASIDE_ALPHA: {
     class: "authored",
-    value: 0.5,
+    value: 0.68,
     material: false,
     controls: "the subordinate rank's ink, and the value every slug used to take.",
   },
@@ -1384,7 +1208,7 @@ export const SCALARS = {
     value: 0.8,
     material: true,
     controls:
-      "the census tick's ink relative to THE CENSUS's own. The ticks are the one " +
+      "the filing tick's ink relative to the filing's own. The ticks are the one " +
       "part of COUNT THE EVENT that lands on the floor, and their COUNT is the " +
       "measurement — how many categories the taxonomy has — so they have to stay " +
       "individually countable against a lit field without becoming a second " +
@@ -1511,7 +1335,7 @@ export const SCALARS = {
       "GAME_DRIED, in seconds on the screen. One value for the hand and the " +
       "plate, and the same time for everything that dries with a stroke: the " +
       "pass beads and shot anchors on both, each from the instant the clock " +
-      "reached it, and on THE HAND the lift ONE_INK gave the possession. " +
+      "reached it. " +
       "The fall is a straight line, and the age it is measured on runs " +
       "from the instant the eased game clock passed the stroke's last " +
       "recorded frame, found through that clock's own inverse - so a stroke " +
@@ -1521,16 +1345,6 @@ export const SCALARS = {
       "stoppage in the feed reads as a held glow; shorter and a stroke that " +
       "is laid inside one display frame is a flash, and the wet edge cannot " +
       "be followed.",
-  },
-  WET_STROKES: {
-    class: "authored",
-    value: 6,
-    material: true,
-    controls:
-      "how many further strokes arrive while a season stroke in THE HAND is " +
-      "drawn from end to end: its head travels the stroke's own recorded time " +
-      "over that interval. At one each stroke is whole almost as it appears; " +
-      "larger values leave more strokes part-drawn at the season's edge.",
   },
   PLATE_WINDOW_FIELD_DIM: {
     class: "authored",
@@ -1607,7 +1421,6 @@ export const RESIDENCE_TONE_K: number = SCALARS.RESIDENCE_TONE_K.value;
 export const RESIDENCE_ALPHA: number = SCALARS.RESIDENCE_ALPHA.value;
 export const WINDOW_WET_GAIN: number = SCALARS.WINDOW_WET_GAIN.value;
 export const WINDOW_WET_DAYS: number = SCALARS.WINDOW_WET_DAYS.value;
-export const ONE_INK: number = SCALARS.ONE_INK.value;
 
 export const RIM_FT: number = SCALARS.RIM_FT.value;
 export const TRACE_LIT_FLOOR: number = SCALARS.TRACE_LIT_FLOOR.value;
@@ -1662,16 +1475,8 @@ export const KEPT_OVER_PAINT: number = SCALARS.KEPT_OVER_PAINT.value;
 export const SPLOTCH_VISIBLE: number = SCALARS.SPLOTCH_VISIBLE.value;
 
 export const CALIPER_SERIF: number = SCALARS.CALIPER_SERIF.value;
-export const CALIPER_SERIF_FLOOD: number = SCALARS.CALIPER_SERIF_FLOOD.value;
-export const CALIPER_SERIF_CLOSE: number = SCALARS.CALIPER_SERIF_CLOSE.value;
-export const DEFENDER_RING_R: number = SCALARS.DEFENDER_RING_R.value;
-export const HERO_ALPHA: number = SCALARS.HERO_ALPHA.value;
-export const HERO_RING_ALPHA: number = SCALARS.HERO_RING_ALPHA.value;
-export const HERO_PATH_ALPHA: number = SCALARS.HERO_PATH_ALPHA.value;
 export const FLOOD_ALPHA_BASE: number = SCALARS.FLOOD_ALPHA_BASE.value;
 export const FLOOD_ALPHA_FRESH: number = SCALARS.FLOOD_ALPHA_FRESH.value;
-export const CLOSE_ALPHA: number = SCALARS.CLOSE_ALPHA.value;
-export const FIGURE_SUB_ALPHA: number = SCALARS.FIGURE_SUB_ALPHA.value;
 export const NAMES_ONLY_ALPHA: number = SCALARS.NAMES_ONLY_ALPHA.value;
 export const SCATTER_TENTHS: number = SCALARS.SCATTER_TENTHS.value;
 export const SCATTER_MIN_PX: number = SCALARS.SCATTER_MIN_PX.value;
@@ -1694,22 +1499,10 @@ export const LEAGUE_VALUE_ALPHA: number = SCALARS.LEAGUE_VALUE_ALPHA.value;
 export const LEAGUE_ARRIVAL_K: number = SCALARS.LEAGUE_ARRIVAL_K.value;
 export const STRIKE_MAX_TENTHS: number = SCALARS.STRIKE_MAX_TENTHS.value;
 export const STRIKE_FLOOR_TENTHS: number = SCALARS.STRIKE_FLOOR_TENTHS.value;
-export const WORD_CLEAR_PAD: number = SCALARS.WORD_CLEAR_PAD.value;
-export const ROTATE_STEP_RAD: number = SCALARS.ROTATE_STEP_RAD.value;
-export const ROTATE_MAX_RAD: number = SCALARS.ROTATE_MAX_RAD.value;
-export const SIXFOLD_SECONDS: number = SCALARS.SIXFOLD_SECONDS.value;
-export const SIXFOLD_ALPHA: number = SCALARS.SIXFOLD_ALPHA.value;
-export const CENSUS_FIELD_DIM: number = SCALARS.CENSUS_FIELD_DIM.value;
-export const CENSUS_TICK_TENTHS: number = SCALARS.CENSUS_TICK_TENTHS.value;
-export const CENSUS_TICK_ALPHA: number = SCALARS.CENSUS_TICK_ALPHA.value;
-export const CENSUS_TICK_WEIGHT: number = SCALARS.CENSUS_TICK_WEIGHT.value;
-export const CENSUS_WORD_ALPHA: number = SCALARS.CENSUS_WORD_ALPHA.value;
-export const MACHINE_SAW_SCALE: number = SCALARS.MACHINE_SAW_SCALE.value;
-export const MACHINE_SAW_SCOPE_OFFSET_PX: number = SCALARS.MACHINE_SAW_SCOPE_OFFSET_PX.value;
-export const CENSUS_SHARE_SCALE: number = SCALARS.CENSUS_SHARE_SCALE.value;
-export const CENSUS_HEAD_ALPHA: number = SCALARS.CENSUS_HEAD_ALPHA.value;
-export const CENSUS_ROW_ALPHA: number = SCALARS.CENSUS_ROW_ALPHA.value;
-export const CENSUS_SUB_ALPHA: number = SCALARS.CENSUS_SUB_ALPHA.value;
+export const FILING_TICK_TENTHS: number = SCALARS.FILING_TICK_TENTHS.value;
+export const FILING_TICK_ALPHA: number = SCALARS.FILING_TICK_ALPHA.value;
+export const FILING_TICK_WEIGHT: number = SCALARS.FILING_TICK_WEIGHT.value;
+export const FILING_SHARE_SCALE: number = SCALARS.FILING_SHARE_SCALE.value;
 export const ENGRAVING_ALPHA: number = SCALARS.ENGRAVING_ALPHA.value;
 export const ENGRAVING_FAINT_ALPHA: number = SCALARS.ENGRAVING_FAINT_ALPHA.value;
 export const ROOM_ENGRAVING_ALPHA: number = SCALARS.ROOM_ENGRAVING_ALPHA.value;
@@ -1744,7 +1537,6 @@ export const WASH_ALPHA: number = SCALARS.WASH_ALPHA.value;
 export const GAME_CLOCK_K: number = SCALARS.GAME_CLOCK_K.value;
 export const GAME_DRIED: number = SCALARS.GAME_DRIED.value;
 export const GAME_WET_SECONDS: number = SCALARS.GAME_WET_SECONDS.value;
-export const WET_STROKES: number = SCALARS.WET_STROKES.value;
 export const PLATE_WINDOW_FIELD_DIM: number = SCALARS.PLATE_WINDOW_FIELD_DIM.value;
 export const FIELD_INSCRIPTION_ALPHA: number = SCALARS.FIELD_INSCRIPTION_ALPHA.value;
 export const HAND_NIGHT_GROUND_ALPHA: number = SCALARS.HAND_NIGHT_GROUND_ALPHA.value;

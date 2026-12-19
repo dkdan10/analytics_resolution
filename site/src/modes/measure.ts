@@ -31,41 +31,37 @@
 import {
   factExternal,
   factNum,
-  type HeroShot,
   type Measures,
+  type Strokes,
   type WindowFile,
 } from "../data";
-import { contextDisplay, ROOM_TEXT_MIN_PX, setContextDisplay } from "../display";
+import { contextDisplay, setContextDisplay } from "../display";
 import { drawSlug, slugBox } from "../inscription";
 import { CUT_BEAT_SECONDS } from "../render";
 import { BONE_RGB, INSCRIPTION_FAMILY } from "../palette";
+import { prefixSurface } from "../prefix";
 import { FREE_THROW_R, type View } from "../plate";
 import {
   CALIPER_SERIF,
-  CALIPER_SERIF_CLOSE,
-  CALIPER_SERIF_FLOOD,
-  CLOSE_ALPHA,
-  DEFENDER_RING_R,
-  FIGURE_SUB_ALPHA,
   FLOOD_ALPHA_BASE,
   FLOOD_ALPHA_FRESH,
-  HERO_ALPHA,
-  HERO_PATH_ALPHA,
-  HERO_RING_ALPHA,
   NAMES_ONLY_ALPHA,
   SLUG_MIN_PX,
 } from "../scalars";
-import { label } from "../textatlas";
 import { CUT_YEAR } from "../timeline";
-import { FREE_THROW_Y, LANE_HALF_W, THREE_R } from "../zone";
+import { FREE_THROW_Y, THREE_R } from "../zone";
 import {
   MEASURE_CLOSE_TERMINAL_FROM,
   MEASURE_CLOSE_TERMINAL_TO,
   MEASURE_WINDOW_TERMINAL_SPAN,
   WINDOW_BEATS,
+  WINDOW_DURATION_SECONDS,
   WINDOW_SEASON_CREST,
 } from "../window-score";
 import { drawSeasonField } from "./fieldlayer";
+import {
+  clipToCourt, drawScene, sceneProgramme, scenesAt, spell, type ScenePlay, type SceneSlot,
+} from "./players";
 import { arrivedThrough, cumulativeByDay, drawActCue, seasonClock } from "./shared";
 import type { Frame } from "./types";
 
@@ -77,11 +73,6 @@ const BEAT = Object.fromEntries(
 
 /** Compatibility export; the terminal-date score is centralized. */
 export { MEASURE_WINDOW_TERMINAL_SPAN };
-
-/** The inner annulus the figures settle on, in court tenths: inside the ring
- *  the season numerals garland, so Act III leaves two rings around the same
- *  void — the seasons outside, the categories within. */
-const FIGURE_R = 110;
 
 /** Where the close states the recovered set, in court tenths: on the
  *  centreline over the arc, read against a field the close has all but
@@ -126,19 +117,6 @@ function fade(x: number, inAt = 0.01, outAt = 0.99): number {
 /** A measured figure as a struck numeral, in the piece's own face. */
 function struck(v: number): string {
   return v.toFixed(1).replace(".", "·");
-}
-
-/**
- * A small COUNT, spelled. The piece says "THESE FOUR CATEGORIES" because that
- * is how a wall label reads, and the four used to be typed here - so the slug
- * would have gone on saying four if the league had ever published five. This
- * formats a number the artifact supplies; it never supplies one.
- */
-const WORDS = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN",
-  "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE"];
-
-function spell(n: number): string {
-  return WORDS[n] ?? String(n);
 }
 
 // --- marks -------------------------------------------------------------------
@@ -201,120 +179,208 @@ function caliperInBatch(
   ctx.stroke();
 }
 
+// --- the ruler ---------------------------------------------------------------
+
 /**
- * THE EMPTY MEASURE — the same caliper with nothing between its ends.
+ * THE RULER. The league's four names are a cut of one distance, the feet
+ * between a shooter and the nearest defender, and the names mean nothing
+ * until that is shown. So the distance is laid out as a ruler above the arc:
+ * the four bands at the feet `window.json:contest.buckets` gives them, and
+ * over it every measured shot so far, counted by the half foot. One shot is
+ * one bar; a night is a ragged outline; a season is the distribution the four
+ * published percentages are cut from.
  *
- * What Acts IV and V are left holding: the figures stay lit, the evidence does
- * not. This is the piece's argument as a mark rather than as a sentence.
+ * In court tenths. The ruler is not at the court's scale: a foot of distance
+ * is drawn `perFt` tenths wide so the bands can carry their names.
  */
-function emptyCaliper(
-  ctx: CanvasRenderingContext2D,
-  view: View,
-  sx: number,
-  sy: number,
-  dx: number,
-  dy: number,
-  alpha: number,
-): void {
-  if (alpha <= 0.01) return;
-  const x0 = view.sx(sx);
-  const y0 = view.sy(sy);
-  const x1 = view.sx(dx);
-  const y1 = view.sy(dy);
-  const ang = Math.atan2(y1 - y0, x1 - x0);
-  const nx = -Math.sin(ang) * CALIPER_SERIF;
-  const ny = Math.cos(ang) * CALIPER_SERIF;
-  ctx.save();
-  ctx.strokeStyle = `rgba(${BONE_RGB}, ${alpha})`;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x0 - nx, y0 - ny);
-  ctx.lineTo(x0 + nx, y0 + ny);
-  ctx.moveTo(x1 - nx, y1 - ny);
-  ctx.lineTo(x1 + nx, y1 + ny);
-  ctx.stroke();
-  ctx.restore();
+const RULER = { x0: -210, perFt: 40, feet: 10, y: 318, bar: 44, binFt: 0.5 } as const;
+/** One bin per half foot up to the ruler's end, and one for everything past it. */
+const RULER_BINS = Math.round(RULER.feet / RULER.binFt) + 1;
+
+function rulerX(ft: number): number {
+  return RULER.x0 + RULER.perFt * Math.min(ft, RULER.feet + RULER.binFt);
+}
+
+/** Count the measured distances of records `from`..`to` into the ruler's bins. */
+function distanceBins(m: Measures, from: number, to: number, into: Float64Array): Float64Array {
+  const perBin = RULER.binFt * 10;
+  for (let i = Math.max(0, from); i < Math.min(m.n, to); i++) {
+    into[Math.min(RULER_BINS - 1, Math.floor(m.dist[i]! / perBin))]! += 1;
+  }
+  return into;
+}
+
+function feet(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
 /**
- * THE DEFENDER RING — open, never filled.
- *
- * The feed gave the ball a third dimension and the players none: player z is
- * zero in every measured row of the corpus. So the ball carries height and the
- * bodies stay flat and hollow. Grain is a measurement here too.
+ * The ruler at one instant: its line and band edges, the bands' names and
+ * feet, the bars when there is something measured to count, and the league's
+ * four shares when the piece has reached them.
  */
-function ring(
-  ctx: CanvasRenderingContext2D,
-  view: View,
-  x: number,
-  y: number,
-  alpha: number,
-  r: number = DEFENDER_RING_R,
+function drawRuler(
+  f: Frame, w: WindowFile, alpha: number, shares: number, bins: Float64Array | null,
 ): void {
   if (alpha <= 0.01) return;
-  ctx.save();
-  ctx.strokeStyle = `rgba(${BONE_RGB}, ${alpha})`;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(view.sx(x), view.sy(y), view.s(r), 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** A figure struck into the floor, in the inscription face. */
-function strikeFigure(
-  ctx: CanvasRenderingContext2D,
-  view: View,
-  text: string,
-  sub: string,
-  x: number,
-  y: number,
-  alpha: number,
-  size = 22,
-  /** For a figure on the inner annulus, whose name is set beside the lane. */
-  offLane = false,
-): void {
-  if (alpha <= 0.01) return;
+  const { ctx, view } = f;
+  const buckets = w.contest.buckets;
   const room = contextDisplay(ctx) === "room";
-  const px = Math.max(room ? 16 : 11, size * (view.scale / 2));
+  const y0 = view.sy(RULER.y);
+  const xL = view.sx(rulerX(0));
+  const xR = view.sx(rulerX(RULER.feet + RULER.binFt));
+  const bandOf = (ft: number): number => {
+    for (let b = buckets.length - 1; b >= 0; b--) if (ft >= buckets[b]!.lo_ft) return b;
+    return 0;
+  };
+
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `${px}px ${INSCRIPTION_FAMILY}`;
-  ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha})`;
-  ctx.fillText(text, view.sx(x), view.sy(y));
-  if (sub) {
-    // The name is the only thing saying what the figure counts, so it is never
-    // set smaller than the piece's other words.
-    const sp = Math.max(room ? 13 : SLUG_MIN_PX, px * 0.32);
-    ctx.font = `${sp}px ${INSCRIPTION_FAMILY}`;
-    ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * FIGURE_SUB_ALPHA})`;
-    ctx.letterSpacing = `${sp * 0.16}px`;
-    let nameX = view.sx(x);
-    // That floor is in pixels and the annulus is in court units, so on a
-    // laptop's window the two outer names, centred, run exactly as far as the
-    // lane's lines and end on them. A name that would come within its own em
-    // of a lane line is moved along its row, away from the line, until it
-    // stands an em clear: a few pixels, and still under its figure. The room
-    // profile's names are set larger still, and the same rule would carry them
-    // out from under their figures, so there they stay centred.
-    if (offLane && !room) {
-      const reach = ctx.measureText(sub).width / 2 + sp;
-      for (const line of [-LANE_HALF_W, LANE_HALF_W]) {
-        const from = nameX - view.sx(line);
-        if (Math.abs(from) < reach) nameX += (from < 0 ? -1 : 1) * (reach - Math.abs(from));
+  if (bins) {
+    let peak = 0;
+    for (let i = 0; i < RULER_BINS; i++) peak = Math.max(peak, bins[i]!);
+    if (peak > 0) {
+      const wide = view.s(RULER.perFt * RULER.binFt);
+      for (let i = 0; i < RULER_BINS; i++) {
+        if (!bins[i]) continue;
+        const h = Math.max(1, view.s(RULER.bar) * bins[i]! / peak);
+        // Neighbouring bands are told apart by weight, never by hue: colour
+        // in this piece is the league's zones and nothing else.
+        const weight = bandOf(i * RULER.binFt) % 2 === 0 ? 0.78 : 0.5;
+        ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * weight})`;
+        ctx.fillRect(view.sx(rulerX(i * RULER.binFt)) + 0.5, y0 - h, wide - 1, h);
       }
     }
-    ctx.fillText(sub, nameX, view.sy(y) + px * 0.82);
-    ctx.letterSpacing = "0px";
+  }
+
+  ctx.strokeStyle = `rgba(${BONE_RGB}, ${alpha * 0.8})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(xL, y0);
+  ctx.lineTo(xR, y0);
+  for (const b of buckets) {
+    const x = view.sx(rulerX(b.lo_ft));
+    ctx.moveTo(x, y0 - 4);
+    ctx.lineTo(x, y0 + 6);
+  }
+  ctx.moveTo(xR - 5, y0 - 4);
+  ctx.lineTo(xR, y0);
+  ctx.lineTo(xR - 5, y0 + 4);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const namePx = Math.max(room ? 13 : 10, 8.5 * (view.scale / 2));
+  buckets.forEach((b, i) => {
+    const hi = b.hi_ft ?? RULER.feet + RULER.binFt;
+    const cx = (view.sx(rulerX(b.lo_ft)) + view.sx(rulerX(hi))) / 2;
+    const band = view.s(RULER.perFt * (hi - b.lo_ft)) - 6;
+    const name = b.name.toUpperCase();
+    let px = namePx;
+    ctx.font = `${px}px ${INSCRIPTION_FAMILY}`;
+    ctx.letterSpacing = `${px * 0.1}px`;
+    const across = ctx.measureText(name).width;
+    if (across > band) {
+      px = Math.max(8, px * band / across);
+      ctx.font = `${px}px ${INSCRIPTION_FAMILY}`;
+      ctx.letterSpacing = `${px * 0.1}px`;
+    }
+    let y = y0 + 7 + px * 0.75;
+    ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * 0.92})`;
+    ctx.fillText(name, cx, y);
+    y += px * 1.25;
+    ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * 0.62})`;
+    ctx.fillText(b.hi_ft === null ? `${feet(b.lo_ft)} FT OR MORE`
+      : `${feet(b.lo_ft)} TO ${feet(b.hi_ft)} FT`, cx, y);
+    if (shares > 0.01) {
+      const big = px * 1.5;
+      y += px * 0.6 + big * 0.75;
+      ctx.font = `${big}px ${INSCRIPTION_FAMILY}`;
+      ctx.letterSpacing = "0px";
+      ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha * shares})`;
+      ctx.fillText(`${struck(100 * b.share)}%`, cx, y);
+    }
+    void i;
+  });
+  ctx.letterSpacing = "0px";
+  ctx.restore();
+}
+
+/** Where a block of caption stands over the ruler, in court tenths. */
+const CAPTION_Y = 402;
+
+// --- the sticks --------------------------------------------------------------
+
+/** How strongly one stick of the accumulated season is laid. Thousands cross,
+ *  and the floor is meant to stop being readable as single shots. */
+const FLOOD_LAID = 0.05;
+/** How many sticks one cached step of the season carries. */
+const FLOOD_STEP = 1024;
+
+/**
+ * One measured shot: a line from the shooter to the nearest defender, with the
+ * shooter's end solid and the defender's open, as the first possession drew
+ * the two players.
+ */
+function stick(
+  ctx: CanvasRenderingContext2D, view: View, m: Measures, i: number, alpha: number,
+  ends: boolean,
+): void {
+  if (alpha <= 0.01) return;
+  const x0 = view.sx(m.x[i]!);
+  const y0 = view.sy(m.y[i]!);
+  const x1 = view.sx(m.dx[i]!);
+  const y1 = view.sy(m.dy[i]!);
+  ctx.strokeStyle = `rgba(${BONE_RGB}, ${alpha})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  if (!ends) return;
+  const r = Math.max(1.6, view.s(2.4));
+  ctx.fillStyle = `rgba(${BONE_RGB}, ${alpha})`;
+  ctx.beginPath();
+  ctx.arc(x0, y0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x1, y1, r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/** The newest sticks before `upto`, the freshest brightest, ends drawn. */
+function freshSticks(
+  ctx: CanvasRenderingContext2D, view: View, m: Measures, from: number, upto: number,
+  a: number, floor: number,
+): void {
+  const lo = Math.max(from, upto - CALIPER_BUDGET);
+  ctx.save();
+  for (let i = lo; i < upto; i++) {
+    const age = (upto - i) / Math.max(1, upto - lo);
+    const fresh = (1 - age) * (1 - age);
+    stick(ctx, view, m, i, a * (floor + FLOOD_ALPHA_FRESH * fresh), true);
   }
   ctx.restore();
 }
 
-/** Where category `i` of four sits on the inner annulus. */
-function figureSlot(i: number, n: number): { x: number; y: number } {
-  const a = Math.PI - ((i + 0.5) / n) * Math.PI;
-  return { x: FIGURE_R * Math.cos(a), y: FIGURE_R * Math.sin(a) };
+/** Every stick of the season before `upto`, laid faint and left to pile up:
+ *  the cached surface at its last whole step and the tail past it. */
+function laidSticks(f: Frame, m: Measures, upto: number, alpha: number): void {
+  if (alpha <= 0.002 || upto <= 0) return;
+  const { ctx, view, dpr } = f;
+  const dw = Math.max(1, Math.round(view.width * dpr));
+  const dh = Math.max(1, Math.round(view.height * dpr));
+  const steps = Math.floor(upto / FLOOD_STEP);
+  const bake = (c: CanvasRenderingContext2D, a: number, b: number): void => {
+    for (let i = a; i < Math.min(b, m.n); i++) stick(c, view, m, i, FLOOD_LAID, false);
+  };
+  const surface = prefixSurface(
+    `measure.flood|${m.n}|${Math.round(view.width)}x${Math.round(view.height)}|${dpr}`,
+    steps, dw, dh, dpr, FLOOD_STEP, bake);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+  if (surface) ctx.drawImage(surface, 0, 0, view.width, view.height);
+  bake(ctx, steps * FLOOD_STEP, upto);
+  ctx.restore();
 }
 
 // --- the three states --------------------------------------------------------
@@ -341,32 +407,16 @@ function drawAbsent(f: Frame): void {
 /** Act II: the names arrive; the values cannot be made by anyone outside. */
 function drawNamesOnly(f: Frame, w: WindowFile | null): void {
   const { ctx, view, st, remains } = f;
-  const room = contextDisplay(ctx) === "room";
   drawSeasonField(f, { dim: remains * 0.55, reveal: true, prewarm: true });
-
-  const names = w ? w.contest.buckets.map((b) => b.name) : [];
-  const shown = Math.ceil(st.phase * names.length * 1.5);
-  names.forEach((name, i) => {
-    if (i >= shown) return;
-    const slot = figureSlot(i, names.length);
-    const lab = label(
-      name.toUpperCase(),
-      Math.max(
-        8,
-        9.5 * (view.scale / 2),
-        room ? ROOM_TEXT_MIN_PX.statement : 0,
-      ),
-      f.dpr,
-    );
-    ctx.save();
-    ctx.globalAlpha = remains * NAMES_ONLY_ALPHA;
-    ctx.drawImage(lab.canvas, view.sx(slot.x) - lab.width / 2,
-      view.sy(slot.y) - lab.height / 2, lab.width, lab.height);
-    ctx.restore();
-  });
-  drawSlug(ctx, view,
-    [`THE LEAGUE BEGINS PUBLISHING THESE ${spell(names.length)} CATEGORIES`],
-    { x: 0, y: 300 }, remains * Math.min(1, st.phase * 2) * 0.5);
+  if (!w) return;
+  // The ruler with its four names and no shot on it: the league has said what
+  // the bands are, and nobody outside can fill them.
+  const up = Math.min(1, st.phase * 2);
+  drawRuler(f, w, remains * up * (NAMES_ONLY_ALPHA + 0.2), 0, null);
+  drawSlug(ctx, view, [
+    `THE LEAGUE BEGINS PUBLISHING THESE ${spell(w.contest.buckets.length)} CATEGORIES`,
+    "HOW FAR THE NEAREST DEFENDER STOOD FROM THE SHOOTER",
+  ], { x: 0, y: CAPTION_Y }, remains * up * 0.5);
 }
 
 /** Acts IV-V: the figures outlive the evidence that made them. */
@@ -380,17 +430,10 @@ function drawOrphaned(f: Frame, w: WindowFile | null): void {
   if (!w) return;
 
   const buckets = w.contest.buckets;
-  buckets.forEach((b, i) => {
-    const slot = figureSlot(i, buckets.length);
-    strikeFigure(ctx, view, struck(100 * b.share), b.name.toUpperCase(),
-      slot.x, slot.y, remains * 0.72, 18, true);
-    // Two serifs and nothing between them, under each figure. This is the
-    // piece's argument as a mark rather than as a sentence, and it holds for
-    // every act after the window - most of the loop - so it is drawn at the
-    // strength of a thing meant to be read.
-    const y = slot.y - 34;
-    emptyCaliper(ctx, view, slot.x - 22, y, slot.x + 22, y, remains * 0.6);
-  });
+  // The ruler keeps its four shares and has no shot left on it. This is the
+  // piece's argument as a mark rather than as a sentence, and it holds for
+  // every act after the window, most of the loop.
+  drawRuler(f, w, remains * 0.78, 0.95, null);
 
   // Said once, on the first season after the window closes - which is read off
   // the corpus's own last date, not written here.
@@ -449,7 +492,7 @@ function drawOrphaned(f: Frame, w: WindowFile | null): void {
     drawSlug(ctx, view, [
       `THE LEAGUE STILL PUBLISHES THESE ${spell(buckets.length)} CATEGORIES`,
       "THESE ARE THE LAST FIGURES ANYONE OUTSIDE COULD COMPUTE",
-    ], { x: 0, y: 320 }, remains * Math.min(1, st.phase * 2) * 0.5);
+    ], { x: 0, y: CAPTION_Y }, remains * Math.min(1, st.phase * 2) * 0.5);
   }
 }
 
@@ -515,240 +558,234 @@ function scopeUnderArc(
   return { lines, y: (lowest + highest) / 2 };
 }
 
-// --- Act III, four beats -----------------------------------------------------
+// --- the players and the line between two of them ------------------------------
 
-/** ONE — a single shot, its caliper closing in real geometry. SINGULAR because
- *  Act III is scored as a crescendo (decided 2026-08-10): the beat is one
- *  measure made watchable, and the crowd it used to share the beat with (one
- *  hero per category) belongs to the flood now. The first hero is the
- *  mechanical choice — provisional, and one line to change. */
-function beatOne(f: Frame, w: WindowFile, k: number): void {
-  const { ctx, view, remains } = f;
-  const h: HeroShot | undefined = w.contest.heroes[0];
-  if (!h) return;
+/** What the opening beat needs to put its one scene on the floor. */
+interface Floor {
+  strokes: Strokes;
+  programme: SceneSlot[];
+  /** Seconds into the window. */
+  sec: number;
+}
 
-  const a = fade(k) * remains;
-  // The closing takes most of the beat; the finished measure holds the rest,
-  // so the one number the beat makes is on the plate long enough to be read.
-  const t = Math.min(1, k / 0.62);
-  const frames = h.track.filter((p): p is number[] => p !== null);
-  if (!frames.length) return;
-  const idx = Math.min(frames.length - 1, Math.floor(t * (frames.length - 1)));
-  const p = frames[idx]!;
-
-  // The path the defender has already covered, so the closing is legible.
-  ctx.save();
-  ctx.strokeStyle = `rgba(${BONE_RGB}, ${a * HERO_PATH_ALPHA})`;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  frames.slice(0, idx + 1).forEach((q, j) => {
-    const px = view.sx(q[2]!);
-    const py = view.sy(q[3]!);
-    if (j === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+/**
+ * The one scene THE MEASURE plays: ten players and the ball run up to a shot,
+ * and the instant the ball leaves, the line from the shooter to the nearest
+ * defender is drawn and its length struck beside it. The line and the figure
+ * are that shot's own row of the release measurements, the same row the night
+ * and the season then draw as one stick among thousands.
+ */
+function drawMeasuredScene(
+  f: Frame, w: WindowFile, m: Measures, floor: Floor, play: ScenePlay, a: number,
+): void {
+  const { ctx, view } = f;
+  const { scene } = play.slot;
+  const afterSeconds = play.after * play.slot.after;
+  drawScene(ctx, view, floor.strokes, play, a, {
+    standDown: play.after / 0.55,
+    settle: (play.after - 0.15) / 0.75,
   });
+  if (!(play.after > 0)) return;
+
+  const i = scene.measure;
+  const env = a * play.alpha;
+  const drawn = Math.min(1, afterSeconds / 0.35);
+  const sx = m.x[i]!;
+  const sy = m.y[i]!;
+  const ex = sx + (m.dx[i]! - sx) * drawn;
+  const ey = sy + (m.dy[i]! - sy) * drawn;
+  ctx.save();
+  ctx.strokeStyle = `rgba(${BONE_RGB}, ${env})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(view.sx(sx), view.sy(sy));
+  ctx.lineTo(view.sx(ex), view.sy(ey));
   ctx.stroke();
   ctx.restore();
 
-  ring(ctx, view, p[2]!, p[3]!, a * HERO_RING_ALPHA);
-  caliper(ctx, view, p[0]!, p[1]!, p[2]!, p[3]!, a * HERO_ALPHA);
-
-  // The number changing as the defender closes — struck along the caliper's
-  // PERPENDICULAR, pushed out just far enough that it can never cross the
-  // defender's ring (otherwise the terminal state of a Very Tight measure holds
-  // the numeral through the ring's stroke for a third of the beat).
-  // For a long caliper the offsets reduce to the composition's own 14 and 22.
-  const dist = Math.hypot(p[2]! - p[0]!, p[3]! - p[1]!) / 10;
-  const mx = (p[0]! + p[2]!) / 2;
-  const my = (p[1]! + p[3]!) / 2;
-  const clen = Math.hypot(p[2]! - p[0]!, p[3]! - p[1]!);
-  let ux = 0;
-  let uy = 1;
-  if (clen > 0) {
-    ux = -(p[3]! - p[1]!) / clen;
-    uy = (p[2]! - p[0]!) / clen;
-    if (uy < 0) {
-      ux = -ux;
-      uy = -uy;
-    }
+  // The figure stands beside the line's middle, set outward from it so it
+  // never sits on the line or on either player; near a sideline it turns in.
+  const mx = (sx + m.dx[i]!) / 2;
+  const my = (sy + m.dy[i]!) / 2;
+  const reach = Math.abs(m.dx[i]! - sx) / 2 + 22;
+  const right = Math.abs(mx) > 150 ? mx < 0 : mx >= 0;
+  const room = contextDisplay(ctx) === "room";
+  const px = Math.max(room ? 18 : 12, 20 * (view.scale / 2));
+  const sub = Math.max(room ? 13 : SLUG_MIN_PX, px * 0.5);
+  const lx = view.sx(mx + (right ? reach : -reach));
+  const ly = view.sy(my);
+  const figure = env * Math.min(1, afterSeconds / 0.5);
+  const name = (w.contest.buckets[m.bucket[i]!]?.name ?? "").toUpperCase();
+  ctx.save();
+  ctx.textAlign = right ? "left" : "right";
+  ctx.textBaseline = "middle";
+  ctx.font = `${px}px ${INSCRIPTION_FAMILY}`;
+  ctx.fillStyle = `rgba(${BONE_RGB}, ${figure})`;
+  ctx.fillText(`${struck(m.dist[i]! / 10)} FT`, lx, ly - (name ? sub * 0.6 : 0));
+  if (name) {
+    ctx.font = `${sub}px ${INSCRIPTION_FAMILY}`;
+    ctx.letterSpacing = `${sub * 0.14}px`;
+    ctx.fillStyle = `rgba(${BONE_RGB}, ${figure * 0.8})`;
+    ctx.fillText(name, lx, ly + px * 0.62);
+    ctx.letterSpacing = "0px";
   }
-  const half = clen / 2;
-  const ringClear = DEFENDER_RING_R + 6;
-  const clear = Math.sqrt(Math.max(0, ringClear * ringClear - half * half));
-  const off = Math.max(14, clear);
-  strikeFigure(ctx, view, struck(dist), "", mx + ux * off, my + uy * off, a * 0.75, 15);
-
-  if (t >= 1) {
-    const offName = Math.max(22, clear);
-    strikeFigure(ctx, view, "", h.bucket_name.toUpperCase(),
-      mx - ux * offName, my - uy * offName, a * 0.6, 15);
-  }
-
-  // `voice`: what a caliper IS, said once, over the one shot that shows it.
-  drawSlug(ctx, view, ["ONE SHOT · THE DISTANCE AT THE MOMENT THE BALL LEAVES THE HAND"],
-    { x: 0, y: 330 }, a * 0.45, "voice");
+  ctx.restore();
 }
 
-/** THE NIGHT — the slate date's measures, layering. The same manufacture the
- *  opening beat showed once, made every few seconds somewhere in the league
- *  for one real evening. The day bound comes from the slate artifact's own
- *  key, never typed here. */
+/** The records of the slate's night, as a range of the day-ordered file. */
+function nightRange(m: Measures, day: number): { from: number; to: number; cum: Int32Array } {
+  const span = m.day[m.n - 1]!;
+  const cum = cumulativeByDay(m, m.day, m.n, (d) => d, span);
+  return {
+    from: day > 0 ? cum[Math.min(span, day - 1)]! : 0,
+    to: cum[Math.min(span, day)]!,
+    cum,
+  };
+}
+
+/** How far the night has got: every shot of it by nine tenths of the beat. */
+function nightReached(k: number, from: number, to: number): number {
+  return from + Math.round((to - from) * Math.min(1, k * 1.1));
+}
+
+function dateOf(day0: string, day: number): string {
+  const d = new Date(`${day0}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + day);
+  return d.toISOString().slice(0, 10);
+}
+
+// --- Act III, four beats -----------------------------------------------------
+
+/** ONE — a single possession, and the one distance measured at its end. */
+function beatOne(f: Frame, w: WindowFile, k: number, m: Measures | null,
+                 floor: Floor | null): void {
+  const { ctx, view, remains } = f;
+  const a = fade(k) * remains;
+  if (!floor || !m || !floor.programme.length) return;
+  const play = scenesAt(floor.programme.slice(0, 1), floor.sec)[0];
+  if (play) drawMeasuredScene(f, w, m, floor, play, a);
+
+  // Once the line is drawn the ruler comes up with that one shot on it, and
+  // the caption turns from what is on the floor to what the ruler is.
+  const after = play ? play.after * play.slot.after : 0;
+  const told = Math.max(0, Math.min(1, (after - 0.7) / 0.9));
+  if (told > 0 && play) {
+    const one = new Float64Array(RULER_BINS);
+    const i = play.slot.scene.measure;
+    drawRuler(f, w, a * told, 0, distanceBins(m, i, i + 1, one));
+  }
+  drawSlug(ctx, view, [
+    "ONE SHOT · THE DISTANCE AT THE MOMENT THE BALL LEAVES THE HAND",
+    "SOLID: THE TEAM WITH THE BALL · OPEN: THE TEAM DEFENDING",
+  ], { x: 0, y: CAPTION_Y }, a * 0.7 * (1 - told), "voice");
+  drawSlug(ctx, view, [
+    `THE NBA FILES EVERY SHOT UNDER ONE OF ${spell(w.contest.buckets.length)} NAMES`,
+    "BY HOW FAR THE NEAREST DEFENDER STOOD",
+  ], { x: 0, y: CAPTION_Y }, a * 0.7 * told, "voice");
+}
+
+/** THE NIGHT — every shot of the first possession's evening, each a stick
+ *  with a shooter's end and a defender's, struck in as it was measured. */
 function beatNight(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
   const { ctx, view, remains } = f;
   const sf = f.data.slateFile;
   if (!m || !m.n || !sf) return;
   const a = fade(k) * remains;
+  const { from, to } = nightRange(m, sf.day);
+  const upto = nightReached(k, from, to);
 
-  const span = m.day[m.n - 1]!;
-  const cum = cumulativeByDay(m, m.day, m.n, (d) => d, span);
-  const from = sf.day > 0 ? cum[Math.min(span, sf.day - 1)]! : 0;
-  const to = cum[Math.min(span, sf.day)]!;
-  const upto = from + Math.round((to - from) * Math.min(1, k * 1.1));
-
-  const lo = Math.max(from, upto - CALIPER_BUDGET);
   ctx.save();
-  for (let i = lo; i < upto; i++) {
-    const age = (upto - i) / Math.max(1, upto - lo);
-    const fresh = (1 - age) * (1 - age);
-    const alpha = a * (FLOOD_ALPHA_BASE + FLOOD_ALPHA_FRESH * fresh);
-    caliperInBatch(ctx, view, m.x[i]!, m.y[i]!, m.dx[i]!, m.dy[i]!,
-      alpha, CALIPER_SERIF_FLOOD);
+  clipToCourt(ctx, view);
+  for (let i = from; i < Math.max(from, upto - CALIPER_BUDGET); i++) {
+    stick(ctx, view, m, i, a * NIGHT_LAID, true);
   }
+  freshSticks(ctx, view, m, from, upto, a, NIGHT_LAID);
   ctx.restore();
 
-  // The night's own date, from the record's day byte — the same stamp the
-  // season beat sweeps.
-  const day0 = w.measures_bin.day0;
-  if (day0 && upto > from) {
-    const d = new Date(`${day0}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + (m.day[Math.min(upto, m.n) - 1] ?? 0));
-    drawSlug(ctx, view, [d.toISOString().slice(0, 10)], { x: 0, y: 360 }, a * 0.5);
-  }
-
-  // The count confesses the night's own scale; both figures are the
-  // artifact's, composed at runtime like the season beat's counter.
-  const drawn = Math.min(CALIPER_BUDGET, upto - from);
+  drawRuler(f, w, a, 0, distanceBins(m, from, upto, new Float64Array(RULER_BINS)));
   drawSlug(ctx, view, [
-    `${drawn.toLocaleString()} DRAWN OF ${(upto - from).toLocaleString()} MEASURED THAT NIGHT`,
-    `${sf.span.archives} GAMES · ONE EVENING`,
-  ], { x: 0, y: 330 }, a * 0.45);
+    `${sf.date} · ${(upto - from).toLocaleString()} SHOTS MEASURED THAT NIGHT`,
+    `${spell(sf.span.archives)} GAMES · EACH LINE A SHOOTER AND THE NEAREST DEFENDER`,
+  ], { x: 0, y: CAPTION_Y }, a * 0.6);
 }
 
-/** THE SEASON — every measure the corpus holds, accelerating into the flood.
- *
- *  The volume beat — this hand is about how much raw data the league gathers
- *  (see THE INSTANT, below, for what was cut to keep it so): the whole recovered
- *  set arrives on its REAL calendar, compressed through the register's one
- *  authored easing (`seasonClock`), so the beat opens near the night's own
- *  pace and closes with weeks passing in a second — the machine's scale
- *  performed rather than stated. The four dead days stay dead at speed. */
+/** How strongly one of the night's sticks stands once it is no longer new. */
+const NIGHT_LAID = 0.2;
+
+/** THE SEASON — every measure the corpus holds, on its real calendar,
+ *  compressed through the one authored easing (`seasonClock`). The night's
+ *  sticks stay on the floor until the calendar reaches their own day, so the
+ *  floor never empties between the two beats, and the sticks pile up past
+ *  reading while the ruler above them settles into a distribution. */
 function beatSeason(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
   const { ctx, view, remains } = f;
   const a = fade(k) * remains;
+  if (!m || !m.n) return;
+  const sf = f.data.slateFile;
+  const span = m.day[m.n - 1]!;
+  const night = sf ? nightRange(m, sf.day) : null;
+  const cum = night ? night.cum : cumulativeByDay(m, m.day, m.n, (d) => d, span);
+  const upto = arrivedThrough(cum, seasonClock(k) * (span + 1));
 
-  let reached = 0;
-  if (m && m.n) {
-    const span = m.day[m.n - 1]!;
-    const cum = cumulativeByDay(m, m.day, m.n, (d) => d, span);
-    const upto = arrivedThrough(cum, seasonClock(k) * (span + 1));
-    reached = upto;
-    const from = Math.max(0, upto - CALIPER_BUDGET);
+  ctx.save();
+  clipToCourt(ctx, view);
+  laidSticks(f, m, upto, a);
+  const bins = distanceBins(m, 0, upto, new Float64Array(RULER_BINS));
+  if (night && upto < night.to) {
+    // The night, still standing, sinking to the weight of everything else.
+    const sink = Math.min(1, k / 0.06);
+    const held = NIGHT_LAID + (FLOOD_LAID * 2 - NIGHT_LAID) * sink;
     ctx.save();
-    for (let i = from; i < upto; i++) {
-      // Sharply weighted to the newest, so the eye follows the writing edge
-      // instead of swimming in the accumulated tangle behind it.
-      const age = (upto - i) / Math.max(1, upto - from);
-      const fresh = (1 - age) * (1 - age);
-      const alpha = a * (FLOOD_ALPHA_BASE + FLOOD_ALPHA_FRESH * fresh);
-      caliperInBatch(ctx, view, m.x[i]!, m.y[i]!, m.dx[i]!, m.dy[i]!,
-        alpha, CALIPER_SERIF_FLOOD);
+    for (let i = Math.max(night.from, upto); i < night.to; i++) {
+      stick(ctx, view, m, i, a * held, sink < 1);
     }
     ctx.restore();
-
-    // The date the leading edge has reached — the corpus traversed as its own
-    // calendar, now at the crescendo's pace.
-    const day0 = w.measures_bin.day0;
-    if (day0 && upto > 0) {
-      const d = new Date(`${day0}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + (m.day[upto - 1] ?? 0));
-      drawSlug(ctx, view, [d.toISOString().slice(0, 10)], { x: 0, y: 360 }, a * 0.5);
-    }
+    distanceBins(m, Math.max(night.from, upto), night.to, bins);
   }
+  freshSticks(ctx, view, m, 0, upto, a, FLOOD_ALPHA_BASE);
+  ctx.restore();
 
-  const drawn = Math.min(CALIPER_BUDGET, reached);
-  // The span is the corpus's own, and the second line no longer implies the
-  // recovered set stands for the season: it says what the set IS. Both strings
-  // are templated by the pipeline from the figures they quote.
-  const days = factNum(f.data.facts, "window.days_inclusive");
-  drawSlug(ctx, view, [
-    `${drawn.toLocaleString()} DRAWN OF ${reached.toLocaleString()} MEASURED`,
-    `${w.corpus.games_parsed} GAMES · ${days} DAYS`,
-    ...w.bias.disclosure,
-  ], { x: 0, y: 330 }, a * 0.45);
-
-  // The figures assemble at the crest, where the calendar is at its fastest —
-  // the published statistic condensing out of the flood.
+  // The league's four figures condense out of the flood at the crest.
   const settle = Math.max(0, Math.min(1,
     (k - WINDOW_SEASON_CREST) / (1 - WINDOW_SEASON_CREST)));
-  if (settle > 0) {
-    w.contest.buckets.forEach((b, i) => {
-      const slot = figureSlot(i, w.contest.buckets.length);
-      strikeFigure(ctx, view, struck(100 * b.share), b.name.toUpperCase(),
-        slot.x, slot.y, a * settle * 0.75, 20, true);
-    });
-  }
+  drawRuler(f, w, a, settle, bins);
+
+  const day0 = w.measures_bin.day0;
+  const days = factNum(f.data.facts, "window.days_inclusive");
+  const counted = upto + (night && upto < night.to ? night.to - Math.max(night.from, upto) : 0);
+  drawSlug(ctx, view, [
+    `${day0 && upto > 0 ? `${dateOf(day0, m.day[upto - 1] ?? 0)} · ` : ""}`
+      + `${counted.toLocaleString()} SHOTS MEASURED`,
+    `${w.corpus.games_parsed} GAMES · ${days} DAYS`,
+  ], { x: 0, y: CAPTION_Y }, a * 0.6);
 }
 
-// THE INSTANT is not drawn (decided 2026-08-10). When Act III became a
-// crescendo, the approach-hairline band-cut drawing and `THE LEAGUE DOES NOT
-// PUBLISH WHICH INSTANT IT MEANS` were cut — the reasoning is volume, not
-// doubt: this hand shows how much raw data the league gathers, not a nuanced
-// claim about what defines a contest. The gather-vs-release finding is not
-// lost: it survives as spoken narration in the talk, with its keyed figures
-// intact, and the `gather_rule` and `approach_curve_ft` keys stay shipped in
-// window.json, undrawn, like the rest of the unshown inventory.
+// THE INSTANT is not drawn (decided 2026-08-10): the gather-versus-release
+// finding stays in window.json (`gather_rule`, `approach_curve_ft`), undrawn.
 
 /**
- * THE CLOSE — the corpus's last archive. Everything goes but the figures.
+ * THE CLOSE — the corpus's last archive. The sticks go; the ruler, its
+ * distribution and the four figures stay.
  *
- * This slug used to read `date_last` above "THE PUBLIC FEED CLOSES", which
- * converted a corpus terminus into a proven shutdown date. It is not one. The
- * last game in the public tracking files is dated `window.json:corpus.date_last`;
- * the earliest artifact showing the feed already dead is a GitHub issue dated
- * `facts.json:external.endpoint_known_dead_by`. The day it actually closed is
- * between the two and nobody outside recorded it.
- *
- * So the piece shows both dates, each saying only what it is a date of, and
- * names no day of closing. The gap is the content. "The public tracking data"
- * is the same noun THE PLATE's closing line uses, because both mean the public
- * release and not the shot record, which runs on for seasons after it.
+ * The last game in the public tracking files is dated
+ * `window.json:corpus.date_last`; the earliest artifact showing the feed
+ * already dead is dated `facts.json:external.endpoint_known_dead_by`. The day
+ * it closed is between the two and nobody outside recorded it, so the piece
+ * shows both dates, each saying only what it is a date of.
  */
 function beatClose(f: Frame, w: WindowFile, k: number, m: Measures | null): void {
   const { ctx, view, remains } = f;
-  const remain = Math.max(0, 1 - k / 0.7);
-  // This beat used to open at full strength while the one before it had just
-  // faded to nothing, so the plate went from empty to three times the flood in
-  // a single second - a hard arrival, where the piece's only cut is 2010-11. It
-  // ramps in like every other beat now; it still does not fade OUT, because
-  // what it hands over to is the end of the act.
+  const remain = Math.max(0, 1 - k / 0.92);
   const a = remains * Math.min(1, k / 0.01);
 
-  if (m && m.n && remain > 0) {
-    const upto = Math.round(m.n * remain);
-    const from = Math.max(0, upto - CALIPER_BUDGET);
+  if (m && m.n) {
     ctx.save();
-    for (let i = from; i < upto; i++) {
-      caliperInBatch(ctx, view, m.x[i]!, m.y[i]!, m.dx[i]!, m.dy[i]!,
-        a * CLOSE_ALPHA * remain, CALIPER_SERIF_CLOSE);
-    }
+    clipToCourt(ctx, view);
+    laidSticks(f, m, m.n, a * remain * remain);
     ctx.restore();
   }
-
-  w.contest.buckets.forEach((b, i) => {
-    const slot = figureSlot(i, w.contest.buckets.length);
-    strikeFigure(ctx, view, struck(100 * b.share), b.name.toUpperCase(),
-      slot.x, slot.y, a * 0.7, 20, true);
-  });
+  drawRuler(f, w, a, 1,
+    m && m.n ? distanceBins(m, 0, m.n, new Float64Array(RULER_BINS)) : null);
   // What survives the close is a proportion of the recovered subset, and it
   // survives for the rest of the loop. It says so.
   if (w.bias.scope) drawSlug(ctx, view, [w.bias.scope], { x: 0, y: SCOPE_CLOSE_Y }, a * 0.4);
@@ -756,12 +793,15 @@ function beatClose(f: Frame, w: WindowFile, k: number, m: Measures | null): void
   const closing = Math.max(0, Math.min(1,
     (k - MEASURE_CLOSE_TERMINAL_FROM)
       / (MEASURE_CLOSE_TERMINAL_TO - MEASURE_CLOSE_TERMINAL_FROM)));
+  // The caveat on the set the figures are shares of, then the two dates.
+  drawSlug(ctx, view, w.bias.disclosure, { x: 0, y: CAPTION_Y },
+    a * 0.5 * Math.min(1, k / 0.08) * (1 - closing));
   if (closing > 0 && w.corpus.date_last) {
     const deadBy = factExternal<string>(f.data.facts, "endpoint_known_dead_by");
     drawSlug(ctx, view, [
       `${w.corpus.date_last} · THE LAST GAME IN THE PUBLIC TRACKING DATA`,
       `${deadBy} · THE PUBLIC FEED WAS ALREADY DEAD`,
-    ], { x: 0, y: 330 }, a * closing * 0.55);
+    ], { x: 0, y: CAPTION_Y }, a * closing * 0.55);
   }
 }
 
@@ -774,10 +814,20 @@ export function drawMeasureHand(f: Frame): void {
   if (st.act === 3 && w) {
     // The field recedes almost entirely: for the whole of the window's dilated
     // segment the caliper is the subject and the dots are only where it lands.
-    drawSeasonField(f, { dim: remains * 0.3, reveal: true, prewarm: true });
+    drawSeasonField(f, { dim: remains * 0.45, reveal: true, prewarm: true });
     const m = data.measures();
     const p = st.phase;
-    if (p < BEAT.one[1]) beatOne(f, w, win(p, BEAT.one));
+    const strokes = data.strokes();
+    const season = data.byYear.get(st.year!);
+    const sf = data.slateFile;
+    const floor: Floor | null = strokes && data.paint && m && season && sf
+      ? {
+        strokes,
+        programme: sceneProgramme(strokes, data.paint, m, season, sf.day),
+        sec: p * WINDOW_DURATION_SECONDS,
+      }
+      : null;
+    if (p < BEAT.one[1]) beatOne(f, w, win(p, BEAT.one), m, floor);
     else if (p < BEAT.night[1]) beatNight(f, w, win(p, BEAT.night), m);
     else if (p < BEAT.season[1]) beatSeason(f, w, win(p, BEAT.season), m);
     else beatClose(f, w, win(p, BEAT.close), m);

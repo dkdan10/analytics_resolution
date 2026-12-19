@@ -13,7 +13,7 @@
     {
       "file": "palette.ts",
       "text": "232, 226, 214",
-      "why": "the plate's bone, as RGB channels. A colour, not a quantity the record measured - and palette.ts names, isolates and discloses the whole scheme in its own header, as rule 3 (docs/verification.md) requires. Out of the mark layers' scope."
+      "why": "the plate's bone, as RGB channels. A colour, not a quantity the record measured - and palette.ts names, isolates and discloses the whole scheme in its own header, as rule 3 (docs/verification.md) requires."
     },
     {
       "file": "palette.ts",
@@ -124,137 +124,6 @@
       "file": "data.ts",
       "contains": "<u4",
       "why": "the wash's dtype token - byte-layout syntax like the struct codes in VERTEX_LAYOUT, not a quantity; the digit is the word size the decoder speaks, asserted against window.json:wash."
-    }
-  ],
-  "comments": [
-    {
-      "file": "plate.ts",
-      "contains": "5.25",
-      "why": "the court's own dimensions, from the rule book: the hoop sits 5.25 ft in from the baseline, which is why the baseline is at -52.5. Geometry the NBA drew, not a pipeline output."
-    },
-    {
-      "file": "plate.ts",
-      "contains": "52.5",
-      "why": "the baseline, in court tenths - the same rule-book geometry as above."
-    },
-    {
-      "file": "zone.ts",
-      "contains": "5.25",
-      "why": "the same rule-book geometry, explaining the frame zoneAt works in."
-    },
-    {
-      "file": "zone.ts",
-      "contains": "237.5",
-      "why": "THREE_R in court tenths - the arc the NBA drew at 23'9\". Rule-book geometry, and the constant is declared two lines below."
-    },
-    {
-      "file": "zone.ts",
-      "contains": "220",
-      "why": "CORNER_X in court tenths - where the corner line stands. Rule-book geometry, declared beside the comment."
-    },
-    {
-      "file": "zone.ts",
-      "contains": "8.75",
-      "why": "the corner cut's depth in feet, derived from the two constants above it. Rule-book geometry."
-    },
-    {
-      "file": "probe/shared.ts",
-      "contains": "60,253",
-      "why": "measured by the instrument itself, not by the pipeline: the Canvas2D noise floor under memory pressure. Reproduce with `npm run dev` then ?probe=purity, which prints it. Nothing persists it to data/processed/, and inventing an artifact for a browser measurement would be worse than marking it."
-    },
-    {
-      "file": "probe/shared.ts",
-      "contains": "320",
-      "why": "the ballast, in MB, the noise-floor control allocates. An instrument parameter; reproduce with ?probe=purity."
-    },
-    {
-      "file": "probe/purity.ts",
-      "contains": "4,800",
-      "why": "an instrument parameter of the purity harness; reproduce with ?probe=purity."
-    },
-    {
-      "file": "probe/purity.ts",
-      "contains": "2560",
-      "why": "the probe's fixed surface in device pixels (1280x720 at DPR 2). Calibration of the instrument, meaningless to the piece."
-    },
-    {
-      "file": "probe/purity.ts",
-      "contains": "60,000",
-      "why": "an instrument parameter of the purity harness; reproduce with ?probe=purity."
-    },
-    {
-      "file": "probe/perf.ts",
-      "contains": "16.7",
-      "why": "the frame budget in ms at 60 Hz. The instrument's own yardstick."
-    }
-  ],
-  "words": [
-    {
-      "file": "modes/ledger.ts",
-      "text": "ninety",
-      "why": "definitional, not measured: `words_covering_90pct` IS 'how many phrases cover ninety per cent', so the threshold names the metric. The counts it produces are read from the artifact and never written here."
-    },
-    {
-      "file": "probe/purity.ts",
-      "text": "sixty",
-      "why": "prose in the instrument's own account of the noise floor it measured; reproduce with ?probe=purity."
-    },
-    {
-      "file": "probe/purity.ts",
-      "text": "seventy",
-      "why": "as above - the harness describing its own measurement."
-    },
-    {
-      "file": "probe/purity.ts",
-      "text": "thirty",
-      "why": "as above."
-    },
-    {
-      "file": "probe/purity.ts",
-      "text": "thousand",
-      "why": "as above."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "fifty",
-      "why": "as above - the resident record the probe holds while measuring."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "hundred",
-      "why": "as above."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "thousand",
-      "why": "as above."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "fourteen",
-      "why": "as above - the pixel buffers the harness holds."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "thirty",
-      "why": "as above."
-    },
-    {
-      "file": "probe/shared.ts",
-      "text": "seventy",
-      "why": "as above."
-    },
-    {
-      "file": "probe/perf.ts",
-      "text": "twelve",
-      "why": "the twelve schedule-derived beats the sweep runs, which the harness itself computes."
-    }
-  ],
-  "material": [
-    {
-      "file": "modes/field.ts",
-      "text": "const fade = st.act === 3",
-      "why": "the digit names an act, not a quantity: the line asks whether the frame is in the window before choosing which envelope the attribution fades by. Both envelopes are composition, declared in the score. The sink matches because the variable is called fade."
     }
   ]
 }

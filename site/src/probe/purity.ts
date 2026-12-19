@@ -294,7 +294,7 @@ export async function purityProbe(env: Env, q: URLSearchParams): Promise<unknown
   // as the gallery does, rather than out of nothing.
   const base = schedule.duration;
 
-  // `ops` is threaded through EVERY draw here, defaulting to none, so the six
+  // `ops` is threaded through EVERY draw here, defaulting to none, so the five
   // hands that ignore it are measured exactly as they were before THE STACK's
   // configuration axis existed, and their earlier sweeps stay comparable.
   const drawOn = (tg: Target, t: number, mode: ModeId, ops: StackOps = 0) =>
@@ -587,7 +587,7 @@ export async function purityProbe(env: Env, q: URLSearchParams): Promise<unknown
       console.log(`purity ${where}/${beat.id}: ${verdict} (surface arm ${surfaceVerdict})`);
       rows.push({
         mode,
-        // Which operations were applied. `-` for the six hands that ignore the
+        // Which operations were applied. `-` for the five hands that ignore the
         // configuration entirely, so their rows read exactly as they always have.
         config: cfg.id,
         ops: mode === "stack" ? opsToken(cfg.ops) : "-",

@@ -22,6 +22,8 @@ import {
   progressInWindowSpan,
 } from "../window-score";
 import type { Frame } from "./types";
+import { drawLights } from "./lights";
+import { drawZoneKey } from "./zonekey";
 import { drawSeasonField } from "./fieldlayer";
 import { drawActCue } from "./shared";
 
@@ -58,8 +60,10 @@ export function drawFieldHand(f: Frame): void {
   // belongs to no zone and colouring it would invent a category it never had.
   // In the window the residence rises beneath the colours — bone, because the
   // ball belongs to no zone either.
+  // In 2015-16 the tracked bodies go under them, as lights in the same colours.
+  drawLights(f);
   drawSeasonField(f, {
-    coloured: true, dim: remains, residence: true, reveal: true, prewarm: true,
+    coloured: true, dim: remains, residence: st.act !== 3, reveal: true, prewarm: true,
     entry: WINDOW_ONE_WITHDRAW_SPAN, entryEven: true,
   });
 
@@ -80,6 +84,8 @@ export function drawFieldHand(f: Frame): void {
   if (fade > 0) {
     drawSlug(ctx, view, ["COLOURED BY THE NBA'S OWN ZONES"], { x: 0, y: 400 }, fade);
   }
+
+  drawZoneKey(f);
 
   // The boundaries named (S1): the cue's anchor sits clear of the zone
   // attribution above.
