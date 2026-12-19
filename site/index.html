@@ -187,9 +187,9 @@
       }
       #full-entry:hover, #full-entry:focus-visible { background: rgba(232, 226, 214, 0.12); }
       #full-entry[hidden] { display: none; }
-      /* The player's second door, to the overview: the full work's door,
-         one row above it. */
-      #overview-entry {
+      /* The second door, one row above the full work's: on the player it
+         leads to the overview, on the overview back to the player. */
+      #overview-entry, #back-entry {
         position: fixed;
         z-index: 13;
         right: 22px;
@@ -205,7 +205,13 @@
         letter-spacing: 0.1em;
         text-decoration: none;
       }
-      #overview-entry:hover, #overview-entry:focus-visible { background: rgba(232, 226, 214, 0.12); }
+      #overview-entry:hover, #overview-entry:focus-visible,
+      #back-entry:hover, #back-entry:focus-visible { background: rgba(232, 226, 214, 0.12); }
+      #back-entry[hidden] { display: none; }
+      @media (pointer: coarse) {
+        body.overview #back-entry, body.overview #full-entry { min-height: 44px; }
+        body.overview #back-entry { bottom: 72px; }
+      }
       #asset-state {
         position: fixed;
         z-index: 20;
@@ -1021,6 +1027,7 @@
       <div id="player-keys"></div>
     </section>
     <a id="overview-entry" hidden></a>
+    <a id="back-entry" hidden></a>
     <a id="full-entry" href="?experience=full" hidden>FULL WORK</a>
     <footer id="credit" hidden>DANIEL KEINAN · <a href="https://github.com/dkdan10/analytics_resolution">ABOUT</a> · DATA: NBA.COM/STATS · SPORTVU</footer>
     <button id="asset-state" type="button" hidden>DEGRADED · RETRY</button>

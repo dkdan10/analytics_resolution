@@ -17,7 +17,8 @@ instant to look at, and in which rendering.
   up to 2014-15 as a time-lapse, 2015-16 goes from one possession (the measure) to a night (the
   plate) to the season (the hand, then the ledger's words), and the field runs the seasons
   since. The title block names the season and the rendering, and a `FULL WORK` link leaves it.
-  `&t=` opens it that many of its own seconds in. Escape returns to the player.
+  `&t=` opens it that many of its own seconds in. `BACK TO THE START` (or Escape) returns to
+  the player.
 - `?experience=full` plays the complete work without chrome: five passes of the loop, each in
   one rendering from the first season to the last. Add `&mode=<id>` to hold one rendering for
   every pass. A moving pointer shows the cursor briefly; Escape

@@ -70,6 +70,7 @@ const contextLabel = document.getElementById("context-label")!;
 const overviewTitle = document.getElementById("overview-title")!;
 const fullEntry = document.getElementById("full-entry") as HTMLAnchorElement;
 const overviewEntry = document.getElementById("overview-entry") as HTMLAnchorElement;
+const playerEntry = document.getElementById("back-entry") as HTMLAnchorElement;
 const playerRoot = document.getElementById("player")!;
 const credit = document.getElementById("credit")!;
 const assetButton = document.getElementById("asset-state") as HTMLButtonElement;
@@ -533,7 +534,12 @@ async function main(): Promise<void> {
     intro = new Intro(document.getElementById("intro")!, data, schedule);
     // An overview that is not the landing is a step away from it, through the
     // player's door, and Escape takes the visitor back.
-    if (LANDING !== "overview") returnOnEscape(q, displayProfile);
+    if (LANDING !== "overview") {
+      const home = returnOnEscape(q, displayProfile);
+      playerEntry.href = home;
+      playerEntry.textContent = "← BACK TO THE START";
+      playerEntry.hidden = false;
+    }
   } else if (playerRoute) {
     // The full work's own clock in a visitor's hands: it plays, pauses and
     // moves, and every frame is drawn by the full work's call below. The
@@ -873,13 +879,14 @@ function wakePointer(): void {
  *  Escape returns to the bare address, and so to `LANDING`: the player, which
  *  binds no Escape of its own. Limited to those routes so a direct address (a
  *  cited frame) keeps behaving as it always did. */
-function returnOnEscape(q: URLSearchParams, display: string): void {
+function returnOnEscape(q: URLSearchParams, display: string): string {
   const home = new URL(location.href);
   home.search = "";
   if (q.get("display")) home.searchParams.set("display", display);
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") location.assign(home.toString());
   });
+  return home.toString();
 }
 
 function fault(err: unknown): void {
