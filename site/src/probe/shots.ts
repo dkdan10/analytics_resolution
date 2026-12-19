@@ -93,7 +93,9 @@ export async function shotsProbe(env: Env): Promise<void> {
     // A name that is not in the score used to fall through to whatever else
     // the request carried, and the picture was filed under the name anyway.
     if (r.stop && !stop) throw new Error(`no such stop: ${r.stop}`);
-    if (!stop && !isModeId(r.mode)) throw new Error(`no such hand: ${r.mode}`);
+    // `tour` names no rendering: the frame is the one the page itself draws
+    // at that time, whichever rendering the tour is on.
+    if (!stop && r.mode !== "tour" && !isModeId(r.mode)) throw new Error(`no such hand: ${r.mode}`);
     const at = stop
       ? semanticTime(stop, env.schedule, env.data.slateFile?.span.seconds)
       : r.settled !== undefined ? settledAt(r.settled) : null;

@@ -38,7 +38,7 @@
  *
  * SCOPE IS DELIBERATELY PARTIAL AND SAYING SO IS PART OF THE DISCLOSURE. The
  * list covers the layers that deposit marks, plus the type ranks the piece
- * speaks at (`inscription.ts`), plus `modes/ledger.ts`, `modes/census.ts` and
+ * speaks at (`inscription.ts`), plus `modes/ledger.ts`, `modes/filing.ts` and
  * `palette.ts`. It does NOT cover composition — where a slug sits, how long a
  * numeral holds before it migrates, which act a thing appears in.
  *
@@ -1026,7 +1026,7 @@ export const SCALARS = {
       "the essential court lines and the marks they hold.",
   },
 
-  // --- modes/census.ts — the filing ----------------------------------------
+  // --- modes/filing.ts — a taxonomy filed on the floor (THE STACK's NAME) ----
   //
   // NO POSITION AND NO PROPORTION IS AUTHORED IN THIS HAND. Every place on the
   // plate comes from `seasons.json:classification_place` and every size from a
@@ -1041,7 +1041,7 @@ export const SCALARS = {
       "of a season would be struck at. Every word is this times the square root " +
       "of its own share, so the word's AREA is proportional to the shots it " +
       "names - the law drawPin already obeys. Raise it and the biggest " +
-      "categories run off the floor; lower it and the census stops being " +
+      "categories run off the floor; lower it and the filing stops being " +
       "monumental and goes back to being a list.",
   },
   STRIKE_FLOOR_TENTHS: {
@@ -1114,16 +1114,7 @@ export const SCALARS = {
       "that the floor reads as covered rather than as legible - the point is the " +
       "DENSITY of six overlapping vocabularies, not any one of them.",
   },
-  CENSUS_FIELD_DIM: {
-    class: "authored",
-    value: 0.8,
-    material: true,
-    controls:
-      "how far the season's marks are held back beneath the filing. The census " +
-      "is about the marks, so they have to be there; the words are cut into the " +
-      "plate underneath and the marks settle over them.",
-  },
-  CENSUS_TICK_TENTHS: {
+  FILING_TICK_TENTHS: {
     class: "authored",
     value: 9,
     material: true,
@@ -1133,13 +1124,13 @@ export const SCALARS = {
       "constellations never change their count across thirty seasons while the " +
       "sixth breeds - the growth seen rather than read.",
   },
-  CENSUS_TICK_ALPHA: {
+  FILING_TICK_ALPHA: {
     class: "authored",
     value: 0.3,
     material: true,
     controls: "how deeply a tick is cut, against the words above it.",
   },
-  CENSUS_TICK_WEIGHT: {
+  FILING_TICK_WEIGHT: {
     class: "authored",
     value: 1.4,
     material: true,
@@ -1148,36 +1139,7 @@ export const SCALARS = {
       "keeps its weight across window sizes. Heavier than the engraving it is " +
       "cut beside, because a tick stands for a whole category of the record.",
   },
-  CENSUS_WORD_ALPHA: {
-    class: "authored",
-    value: 0.92,
-    material: true,
-    controls:
-      "the struck word's own strength, before the frame's fade. Near the top of " +
-      "the range because these ARE the hand - the tables they replaced were the " +
-      "brightest thing on the plate and read as an overlay.",
-  },
-  MACHINE_SAW_SCALE: {
-    class: "authored",
-    value: 0.6,
-    material: true,
-    controls:
-      "the window's seventh beat - the count of body positions the machine held " +
-      "- as a fraction of the largest a category may be struck at. It is the " +
-      "strongest content the census has and it used to be set in the smallest " +
-      "type on screen, in a gutter. Struck below a full-share word because it is " +
-      "a count and not a share, and nothing here is entitled to the whole floor.",
-  },
-  MACHINE_SAW_SCOPE_OFFSET_PX: {
-    class: "authored",
-    value: 60,
-    material: false,
-    controls:
-      "the pixel offset placing MACHINE SAW's games-parsed scope below its two-line " +
-      "voice. The former 44px offset ran the scope through POSITION PER SHOT at " +
-      "the 1280x720 room profile; this leaves both statements uncontested.",
-  },
-  CENSUS_SHARE_SCALE: {
+  FILING_SHARE_SCALE: {
     class: "authored",
     value: 0.32,
     material: false,
@@ -1187,30 +1149,6 @@ export const SCALARS = {
       "and the numeral only says exactly how much.",
   },
 
-  // --- modes/census.ts — the tally's own type ------------------------------
-  CENSUS_HEAD_ALPHA: {
-    class: "authored",
-    value: 0.9,
-    material: false,
-    controls: "the tally's own heading line - the season and the count classified so far.",
-  },
-  CENSUS_ROW_ALPHA: {
-    class: "authored",
-    value: 0.72,
-    material: false,
-    controls:
-      "a tally row's ink - the receipt column in the gallery, and every row of " +
-      "the full apparatus behind the rail. Above the headings it sits under, " +
-      "because the rows are the content and the heading only says what kind.",
-  },
-  CENSUS_SUB_ALPHA: {
-    class: "authored",
-    value: 0.7,
-    material: false,
-    controls:
-      "the line beneath it, naming how many categories in how many taxonomies. " +
-      "Subordinate, because it describes the machine rather than counting shots.",
-  },
   // --- inscription.ts — how loudly the plate is allowed to speak -----------
   //
   // `drawSlug` is the only way the piece says anything in words, and until now
@@ -1260,8 +1198,8 @@ export const SCALARS = {
     controls:
       "a floor in CSS pixels, the one place slug type is NOT in court units: " +
       "below it the mono face stops resolving at all and the statement is simply " +
-      "lost. It binds on a small window, and it also decides which of THE " +
-      "CENSUS's share figures are struck, on the laptop as well: a figure is left " +
+      "lost. It binds on a small window, and it also decides which of a " +
+      "filing's share figures are struck, on the laptop as well: a figure is left " +
       "out of a filing when its word, once the filing has arrived, would set it " +
       "under this floor.",
   },
@@ -1384,7 +1322,7 @@ export const SCALARS = {
     value: 0.8,
     material: true,
     controls:
-      "the census tick's ink relative to THE CENSUS's own. The ticks are the one " +
+      "the filing tick's ink relative to the filing's own. The ticks are the one " +
       "part of COUNT THE EVENT that lands on the floor, and their COUNT is the " +
       "measurement — how many categories the taxonomy has — so they have to stay " +
       "individually countable against a lit field without becoming a second " +
@@ -1699,17 +1637,10 @@ export const ROTATE_STEP_RAD: number = SCALARS.ROTATE_STEP_RAD.value;
 export const ROTATE_MAX_RAD: number = SCALARS.ROTATE_MAX_RAD.value;
 export const SIXFOLD_SECONDS: number = SCALARS.SIXFOLD_SECONDS.value;
 export const SIXFOLD_ALPHA: number = SCALARS.SIXFOLD_ALPHA.value;
-export const CENSUS_FIELD_DIM: number = SCALARS.CENSUS_FIELD_DIM.value;
-export const CENSUS_TICK_TENTHS: number = SCALARS.CENSUS_TICK_TENTHS.value;
-export const CENSUS_TICK_ALPHA: number = SCALARS.CENSUS_TICK_ALPHA.value;
-export const CENSUS_TICK_WEIGHT: number = SCALARS.CENSUS_TICK_WEIGHT.value;
-export const CENSUS_WORD_ALPHA: number = SCALARS.CENSUS_WORD_ALPHA.value;
-export const MACHINE_SAW_SCALE: number = SCALARS.MACHINE_SAW_SCALE.value;
-export const MACHINE_SAW_SCOPE_OFFSET_PX: number = SCALARS.MACHINE_SAW_SCOPE_OFFSET_PX.value;
-export const CENSUS_SHARE_SCALE: number = SCALARS.CENSUS_SHARE_SCALE.value;
-export const CENSUS_HEAD_ALPHA: number = SCALARS.CENSUS_HEAD_ALPHA.value;
-export const CENSUS_ROW_ALPHA: number = SCALARS.CENSUS_ROW_ALPHA.value;
-export const CENSUS_SUB_ALPHA: number = SCALARS.CENSUS_SUB_ALPHA.value;
+export const FILING_TICK_TENTHS: number = SCALARS.FILING_TICK_TENTHS.value;
+export const FILING_TICK_ALPHA: number = SCALARS.FILING_TICK_ALPHA.value;
+export const FILING_TICK_WEIGHT: number = SCALARS.FILING_TICK_WEIGHT.value;
+export const FILING_SHARE_SCALE: number = SCALARS.FILING_SHARE_SCALE.value;
 export const ENGRAVING_ALPHA: number = SCALARS.ENGRAVING_ALPHA.value;
 export const ENGRAVING_FAINT_ALPHA: number = SCALARS.ENGRAVING_FAINT_ALPHA.value;
 export const ROOM_ENGRAVING_ALPHA: number = SCALARS.ROOM_ENGRAVING_ALPHA.value;

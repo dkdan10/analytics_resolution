@@ -144,6 +144,9 @@ export const WHOLE_STROKE = Number.POSITIVE_INFINITY as Reach;
 /** The columns a stroke's clock is read from. The paint, the slate and the
  *  game each ship their own stroke table, and all of them carry these. */
 export type StrokeClock = Pick<Strokes, "first" | "count" | "dt">;
+/** What a stroke's line needs: where its vertices are. The game's table and
+ *  the paint's both carry it. */
+export type StrokeLine = Pick<Strokes, "first" | "count" | "x" | "y">;
 
 /**
  * Frames inside a stroke → how far its head has come, on the stroke's own
@@ -354,7 +357,7 @@ function drawCompletedGameEvents(
 export function strokePath(
   ctx: CanvasRenderingContext2D,
   view: View,
-  game: Game,
+  game: StrokeLine,
   i: number,
   head: Reach,
   tail: Reach = STROKE_START,

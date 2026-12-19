@@ -11,8 +11,7 @@ import { ACT_TITLES, stateAt, type Schedule } from "./timeline";
 export const MODE_NOTES: Record<ModeId, string> = {
   plate: "Every shot as a point of light, where it was taken. Brighter means more shots.",
   field: "The same shots, coloured by the NBA's own court zones.",
-  ledger: "The phrases the record uses for each shot, written where those shots fell.",
-  census: "The NBA's court zones, each named where its shots fell and sized by its share.",
+  ledger: "The record's own words for each shot, where it fell, and a count of them.",
   measure: "How close the nearest defender was: a statistic only the tracking cameras could make.",
   hand: "Each shot as a drop of paint. Where player tracking exists, the movement is painted too.",
   stack: "One shot, taken apart into everything the record says about it.",

@@ -72,6 +72,7 @@ python3 pipeline/paint.py           # THE HAND: the strokes, from one possession
 python3 pipeline/paint.py --reduce
 python3 pipeline/slate.py           # THE SLATE: one night's games, folded
 python3 pipeline/game.py            # THE GAME: one full game, all ten bodies and the ball
+python3 pipeline/ledger_days.py     # THE LEDGER's calendar: 2015-16's shot descriptions by day (after aggregate.py and game.py)
 python3 pipeline/facts.py           # the residue no dump supplies: cited history + derived schedule
 python3 pipeline/palette.py         # measures THE FIELD's seven hues; the gate FAILS if it never ran
 ```
@@ -91,8 +92,8 @@ Chrome through Playwright against `npm run dev`; verdicts land in the gitignored
 
 ```bash
 cd site && npm run probe:purity           # the same instant reached five ways, compared by hash
-cd site && npm run probe:purity -- --t 7.9,8.0167,8.5,11.4,16.0167 --mode plate,field,ledger,measure,census  # the instants that reach the prelude's building ahead: run when that path changes
-cd site && npm run probe:purity -- --against <name> --expect-unchanged plate,field,ledger,measure,census,hand,stack  # a change meant to move no pixel: fails on a hash that differs from the named run's
+cd site && npm run probe:purity -- --t 7.9,8.0167,8.5,11.4,16.0167 --mode plate,field,ledger,measure  # the instants that reach the prelude's building ahead: run when that path changes
+cd site && npm run probe:purity -- --against <name> --expect-unchanged plate,field,ledger,measure,hand,stack  # a change meant to move no pixel: fails on a hash that differs from the named run's
 cd site && npm run probe:perf -- --assert-presentation
 cd site && npm run probe:perf -- --mode plate --t <seconds> --frames <n> --warmup 0 --pace 13 --surface laptop --assert-built-ahead  # a paced walk across a season change: fails if a layer was baked whole or an order sorted on a frame of it
 cd site && npm run probe:continuity       # consecutive frames of the moving passages, compared

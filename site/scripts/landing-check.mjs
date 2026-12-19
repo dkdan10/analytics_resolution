@@ -31,7 +31,7 @@
  *    3  a frame lifted into a hand's own pass is the frame the first pass draws
  *       at the same point of the loop, drawn on fresh surfaces and judged by
  *       the probes' noise rule against a floor measured by drawing one request
- *       twice;
+ *       twice, and counted only where it is over half a percent of the frame;
  *    4  every stop a step can land on, lifted into every pass, lands on or
  *       after that stop;
  *    5  the tab order is the checked name, the three transport buttons, the
@@ -514,13 +514,16 @@ async function lookAtProbe({ paths, size, later, plateauLater }) {
   // where the picture takes a step at that local exactly (half an arrival is
   // one) the two are a step apart and both are frames the full work draws.
   const lift = [];
+  // The share of a frame's channels under which two frames are one frame.
+  const sameShare = 0.005;
   for (const mode of modes) {
-    const k = m.modes.passOfMode(mode);
     const a = await window.__shot(request(mode, locals[0].at));
     const b = await window.__shot(request(mode, locals[0].at));
     const f = await window.__diffPng(a, b);
     const floor = { channels: f.channels, maxDelta: f.maxDelta };
     for (const s of locals) {
+      // The pass in which this rendering draws the stretch that holds the local.
+      const k = m.modes.passOfMode(mode, s.at, schedule);
       const lifted = m.route.toPass(k, s.at, D, guard);
       const against = m.route.wrapLoop(lifted, D) + later;
       const up = await window.__shot(request(mode, lifted));
@@ -529,7 +532,14 @@ async function lookAtProbe({ paths, size, later, plateauLater }) {
       lift.push({
         mode, pass: k, local: s.name, at: s.at, lifted, against,
         comparable: d.comparable, channels: d.channels, maxDelta: d.maxDelta, floor,
-        above: d.comparable ? m.shared.aboveNoise(d, floor) : true,
+        // Above the probes' noise rule AND over a real share of the frame.
+        // The second half is for THE HAND in 2015-16: two cold renders of one
+        // instant there differ now and then at stroke edges (a few hundred to
+        // a few thousand channels, to a depth of fifty; measured 2026-12-18,
+        // and the floor above is taken outside 2015-16, so it reads zero). A
+        // lift that landed on another frame differs in a few percent of the
+        // frame, which the seeded failure below shows.
+        above: d.comparable ? m.shared.aboveNoise(d, floor) && d.share > sameShare : true,
       });
     }
   }
@@ -634,11 +644,9 @@ const ASSERTIONS = [
   },
   {
     n: 2,
-    name: "the name checked at an instant of each pass is that pass's rendering",
+    name: "the name checked at an instant of each pass is the rendering the tour is on there",
     problems: (f) => f.names.flatMap((r) => {
       const out = [];
-      const kth = r.names[r.pass] ?? null;
-      if (r.checked !== kth) out.push(`${r.address}: ${r.checked ?? "no name"} is checked, where pass ${r.pass} is ${kth}`);
       if (r.checked !== r.expected) out.push(`${r.address}: ${r.checked ?? "no name"} is checked, where modeAt says ${r.expected}`);
       return out;
     }),
@@ -986,12 +994,13 @@ async function pressLook(info, dir, { delay = 0, chipWatchMs = 0 } = {}) {
   try {
     await h.page.goto(`${origin}/?experience=player`, { waitUntil: "domcontentloaded", timeout: STARTUP_MS });
     // The names are laid out under the startup card before it goes, so where
-    // the second one is can be read while the card is still up.
+    // the third one is can be read while the card is still up. The third,
+    // because the tour opens on the second and a press has to change the name.
     const by = Date.now() + STARTUP_MS + delay * 8;
     let target = null;
     for (;;) {
       const s = await h.page.evaluate(() => {
-        const el = document.querySelector('#player-modes [role="radio"]:nth-child(2)');
+        const el = document.querySelector('#player-modes [role="radio"]:nth-child(3)');
         const r = el?.getBoundingClientRect();
         return {
           shown: window.__firstShown !== undefined,

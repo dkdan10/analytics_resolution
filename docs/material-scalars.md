@@ -4,7 +4,7 @@
 
 Grain is a measurement, not a mood: what varies in a mark from era to era comes from a measured property of that era's record. The constants that turn a measurement into a mark — its radius, stroke width, opacity, colour, bead count, pooling, falloff or tone — are listed here as `site/src/scalars.ts` declares them, each with what it controls. The page lists what the register declares; nothing checks that it is every constant a renderer uses.
 
-**152 scalars**, 111 of them material: 2 measured, 3 geometry, 147 authored.
+**145 scalars**, 108 of them material: 2 measured, 3 geometry, 140 authored.
 
 ## measured
 
@@ -221,7 +221,7 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
 - **ROOM_ENGRAVING_FAINT_ALPHA** — **0.16**  
   the secondary court-apparatus weight in the room display profile. It keeps the rim and backboard legible at distance while remaining below the essential court lines and the marks they hold.
 - **STRIKE_MAX_TENTHS** — **55**  
-  the cap height, in court tenths, a category holding ONE HUNDRED PER CENT of a season would be struck at. Every word is this times the square root of its own share, so the word's AREA is proportional to the shots it names - the law drawPin already obeys. Raise it and the biggest categories run off the floor; lower it and the census stops being monumental and goes back to being a list.
+  the cap height, in court tenths, a category holding ONE HUNDRED PER CENT of a season would be struck at. Every word is this times the square root of its own share, so the word's AREA is proportional to the shots it names - the law drawPin already obeys. Raise it and the biggest categories run off the floor; lower it and the filing stops being monumental and goes back to being a list.
 - **STRIKE_FLOOR_TENTHS** — **4.75**  
   the smallest a struck word may be. A category whose share would draw it under this is a tick and a number in the footer instead. DELIBERATELY THE SAME VALUE AS SCATTER_TENTHS, which is the rule rather than a coincidence: a struck category is never smaller than a label on a single datapoint, because below that it has stopped being a monument and become THE LEDGER's grain. AT THIS VALUE IT BINDS ON NOTHING, and that is a deliberate decision, taken against a measurement. It was first set high enough to keep only the three or four largest words - which cost DESCRIPTION most of its vocabulary while the five fixed taxonomies lost nothing - and the decision was to have the whole named set on the floor and accept the smaller type. So `vocabulary.covering_90pct` is what decides the count again, exactly as the direction specifies, and this only stops a degenerate case: the smallest member of any season's ninety-per-cent set measures 4.89 tenths, just above it.
 - **WORD_CLEAR_PAD** — **0.22**  
@@ -234,28 +234,14 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
   how long ALL SIX taxonomies are struck at once at a season's opening before five withdraw. It is the 31-to-75 growth made a single perceivable event that recurs thirty times, and it is the only pacing scalar this hand adds.
 - **SIXFOLD_ALPHA** — **0.3**  
   how strongly the other five are struck during that moment. Low enough that the floor reads as covered rather than as legible - the point is the DENSITY of six overlapping vocabularies, not any one of them.
-- **CENSUS_FIELD_DIM** — **0.8**  
-  how far the season's marks are held back beneath the filing. The census is about the marks, so they have to be there; the words are cut into the plate underneath and the marks settle over them.
-- **CENSUS_TICK_TENTHS** — **9**  
+- **FILING_TICK_TENTHS** — **9**  
   the arm length of the incised cross struck at EVERY category's place, named or not. The tick count is the taxonomy's whole size, so five constellations never change their count across thirty seasons while the sixth breeds - the growth seen rather than read.
-- **CENSUS_TICK_ALPHA** — **0.3**  
+- **FILING_TICK_ALPHA** — **0.3**  
   how deeply a tick is cut, against the words above it.
-- **CENSUS_TICK_WEIGHT** — **1.4**  
+- **FILING_TICK_WEIGHT** — **1.4**  
   a tick's stroke width as a multiple of the plate scale, so the incision keeps its weight across window sizes. Heavier than the engraving it is cut beside, because a tick stands for a whole category of the record.
-- **CENSUS_WORD_ALPHA** — **0.92**  
-  the struck word's own strength, before the frame's fade. Near the top of the range because these ARE the hand - the tables they replaced were the brightest thing on the plate and read as an overlay.
-- **MACHINE_SAW_SCALE** — **0.6**  
-  the window's seventh beat - the count of body positions the machine held - as a fraction of the largest a category may be struck at. It is the strongest content the census has and it used to be set in the smallest type on screen, in a gutter. Struck below a full-share word because it is a count and not a share, and nothing here is entitled to the whole floor.
-- **MACHINE_SAW_SCOPE_OFFSET_PX** — **60** *(not material)*  
-  the pixel offset placing MACHINE SAW's games-parsed scope below its two-line voice. The former 44px offset ran the scope through POSITION PER SHOT at the 1280x720 room profile; this leaves both statements uncontested.
-- **CENSUS_SHARE_SCALE** — **0.32** *(not material)*  
+- **FILING_SHARE_SCALE** — **0.32** *(not material)*  
   the share numeral riding under each word, as a fraction of the word. Subordinate on purpose: the word's own SIZE already carries the share, and the numeral only says exactly how much.
-- **CENSUS_HEAD_ALPHA** — **0.9** *(not material)*  
-  the tally's own heading line - the season and the count classified so far.
-- **CENSUS_ROW_ALPHA** — **0.72** *(not material)*  
-  a tally row's ink - the receipt column in the gallery, and every row of the full apparatus behind the rail. Above the headings it sits under, because the rows are the content and the heading only says what kind.
-- **CENSUS_SUB_ALPHA** — **0.7** *(not material)*  
-  the line beneath it, naming how many categories in how many taxonomies. Subordinate, because it describes the machine rather than counting shots.
 - **SLUG_VOICE_TENTHS** — **9** *(not material)*  
   the four sentences the piece is ABOUT - the prelude's, the one that names what a caliper measures, the one that says the league will not name the instant, and the one that says the record keeps only endpoints. At most one is ever on the plate, and it is the loudest thing on it.
 - **SLUG_STATEMENT_TENTHS** — **6.6** *(not material)*  
@@ -263,7 +249,7 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
 - **SLUG_ASIDE_TENTHS** — **5.5** *(not material)*  
   an annotation subordinate to a mark beside it - the category name under a struck numeral, and the counter-reading's margin line. Unchanged from the one size the piece used everywhere, so these stay put while the sentences around them grow.
 - **SLUG_MIN_PX** — **9** *(not material)*  
-  a floor in CSS pixels, the one place slug type is NOT in court units: below it the mono face stops resolving at all and the statement is simply lost. It binds on a small window, and it also decides which of THE CENSUS's share figures are struck, on the laptop as well: a figure is left out of a filing when its word, once the filing has arrived, would set it under this floor.
+  a floor in CSS pixels, the one place slug type is NOT in court units: below it the mono face stops resolving at all and the statement is simply lost. It binds on a small window, and it also decides which of a filing's share figures are struck, on the laptop as well: a figure is left out of a filing when its word, once the filing has arrived, would set it under this floor.
 - **SLUG_VOICE_ALPHA** — **0.92** *(not material)*  
   how far the loudest rank is lifted out of the ground it sits on.
 - **SLUG_STATEMENT_ALPHA** — **0.8** *(not material)*  
@@ -289,7 +275,7 @@ Grain is a measurement, not a mood: what varies in a mark from era to era comes 
 - **STACK_CALIPER_ALPHA** — **0.55**  
   the four hero calipers' ink. A caliper is a hairline the length of the floor, and four of them at full strength read as engraving rather than as one operation applied over others.
 - **STACK_TICK_ALPHA** — **0.8**  
-  the census tick's ink relative to THE CENSUS's own. The ticks are the one part of COUNT THE EVENT that lands on the floor, and their COUNT is the measurement — how many categories the taxonomy has — so they have to stay individually countable against a lit field without becoming a second population of marks.
+  the filing tick's ink relative to the filing's own. The ticks are the one part of COUNT THE EVENT that lands on the floor, and their COUNT is the measurement — how many categories the taxonomy has — so they have to stay individually countable against a lit field without becoming a second population of marks.
 - **STACK_GUTTER_TENTHS** — **7.5** *(not material)*  
   the tally's type size in the exterior gutter, in court tenths — so the margin's type scales with the floor like every other string in the piece and does not change with the window. Typography, not grain.
 - **STACK_GUTTER_PAD_TENTHS** — **24** *(not material)*  

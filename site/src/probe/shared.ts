@@ -30,7 +30,7 @@ import {
   possessionFrames,
 } from "../game";
 import { clearStamps } from "../marks";
-import { clearCensusCaches } from "../modes/census";
+import { clearFilingCaches } from "../modes/filing";
 import { clearPlayerCaches } from "../modes/players";
 import { ACT_CUE_SECONDS } from "../modes/shared";
 import { clearCanvas } from "../modes/hand";
@@ -308,9 +308,10 @@ export function cold(): void {
   // PURE, because every history then shares the same stale cache and they agree
   // with each other.
   clearLedgerCaches();
-  // THE CENSUS's string ruler: a word's width in COURT TENTHS, measured once
-  // per string at a fixed nominal size. Same trap as the line above.
-  clearCensusCaches();
+  // The filing's string ruler (THE STACK's NAME operation): a word's width in
+  // COURT TENTHS, measured once per string at a fixed nominal size. Same trap
+  // as the line above. THE LEDGER's table clears with THE LEDGER, above.
+  clearFilingCaches();
   // THE WASH's lanes: the fold's accumulator and its front/delta
   // surfaces. Same trap again — an unregistered lane is a false PURE.
   clearWashes();
@@ -674,7 +675,7 @@ export const MODES: readonly ModeId[] = MODE_IDS;
 /**
  * THE STACK's third axis: which operations are applied.
  *
- * The other six hands are a pure function of `(mode, t)` and this probe sweeps
+ * The other five hands are a pure function of `(mode, t)` and this probe sweeps
  * exactly that. THE STACK takes a configuration as well, so a sweep that only
  * ever renders it with nothing switched on has tested the one frame that is
  * guaranteed to be cheap and empty — a control, and a necessary one, but not
@@ -767,6 +768,8 @@ export async function forceResidency(
     // loaders.
     ["game", () => data.game()],
     ["wash", () => data.wash()],
+    // The crowd of possessions the night and the season of 2015-16 draw.
+    ["crowd", () => data.crowd()],
   ];
   const resident: string[] = [];
   const missing: string[] = [];

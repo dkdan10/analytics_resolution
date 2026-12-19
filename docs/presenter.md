@@ -12,8 +12,10 @@ instant to look at, and in which rendering.
   beside it choose where it opens.
 - `?experience=overview` plays the guided overview: a short tour that visits each rendering in
   turn, with a title and a `FULL WORK` link. Escape returns to the player.
-- `?experience=full` plays the complete work without chrome, one pass of the loop per rendering. A
-  moving pointer shows the cursor briefly; Escape returns to the player.
+- `?experience=full` plays the complete work without chrome: five passes of the loop, each moving
+  between the renderings, so that every stretch is seen in every rendering. Add `&mode=<id>` to
+  hold one rendering for the whole loop. A moving pointer shows the cursor briefly; Escape
+  returns to the player.
 - `?talk` opens the full work with the presenter rail, paused; add `&autoplay=1` to start it
   moving. `?nav` adds the rail to an autoplaying full view.
 - `?display=near|room` selects legibility for viewer distance. Talk mode defaults to `room`.
@@ -23,23 +25,27 @@ instant to look at, and in which rendering.
 `?t=<seconds>`, `?year=<YYYY>`, `?stop=<semantic-id>`, `?mode=<id>` and `?ops=<letters>` all
 compose. `?stop=` is the durable form for citing a frame: the ids are stable across edits to the
 schedule where a raw `t` is not. Examples: `hand.game`, `plate.shell`, `ledger.crest`,
-`census.machine-saw`, `measure.terminal`, `window.crest`. **CITE THIS FRAME** in the rail copies
+`measure.terminal`, `window.crest`. **CITE THIS FRAME** in the rail copies
 the current frame's address to the clipboard.
 
 ## The renderings
 
-Six renderings take turns over the same record, one per pass of the loop:
+Five renderings take turns over the same record. With none pinned, a pass of the loop is a tour:
+the seasons before 2015-16 go four at a time, 2015-16 whole and the seasons after it two at a
+time, each stretch to a different rendering, and the picture dips to the bare court where the
+rendering changes. Each pass moves every stretch on to the next rendering. In the player a
+rendering's name shows the same instant in that rendering.
 
 - **the plate**: the evidence, every filed coordinate as a mark;
 - **the field**: the same record in the league's own zone colours;
-- **the ledger**: the record's vocabulary, each season's action types at their own weight;
-- **the census**: the record's counts, including what the tracking machine saw and what the
-  record kept;
+- **the ledger**: the record's vocabulary, each season's action types written where those shots
+  fell, with a table beside the court giving each phrase's count, share and average distance;
+  in 2015-16 the table counts day by day while the court's words crowd past reading;
 - **the measure**: one published statistic, closest-defender distance, made in front of you for
   the days it can be made;
 - **the hand**: paint, whose strokes are real player trajectories from the tracking window.
 
-A seventh, **the stack**, is presenter-only (`?mode=stack` needs `?talk` or a visible `?nav`). It
+A sixth, **the stack**, is presenter-only (`?mode=stack` needs `?talk` or a visible `?nav`). It
 composites the others' material one named interpretive operation at a time, and with everything
 applied the plate becomes illegible, which is the point. Its eight operations take one letter
 each (`l` `c` `i` `b` `d` `n` `e` `j`, and `a` for ALL RENDERINGS), and the same letters form

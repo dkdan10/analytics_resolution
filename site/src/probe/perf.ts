@@ -446,7 +446,7 @@ export async function perfProbe(env: Env, q: URLSearchParams): Promise<unknown> 
 
     rows.push({
       mode,
-      // Which operations were applied. `-` for the six hands that ignore the
+      // Which operations were applied. `-` for the five hands that ignore the
       // configuration; for THE STACK this is every one of them, so the row is
       // the worst frame the view can produce rather than its default.
       ops: mode === "stack" ? opsToken(dense(mode as ModeId)) : "-",

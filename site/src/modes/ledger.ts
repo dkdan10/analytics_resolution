@@ -18,9 +18,23 @@
  * taste: it scales with `words_covering_90pct`, the count of phrases needed to
  * describe the bulk of a season, so the density of description on the plate is
  * proportional to how varied the description actually is.
+ *
+ * The same phrases are counted in a table beside the court (`ledgertable.ts`):
+ * each phrase's shots, share and average distance, moving from one season's
+ * figures to the next.
+ *
+ * In 2015-16, where the record's calendar is here (`ledger_days.json`), the
+ * court is written on that calendar: one shot, the night it was taken on,
+ * then the window's days in order, every word staying, so the court's words
+ * crowd past reading while the table goes on counting. In the close the whole
+ * season stands, the words come off, and the categories the league published
+ * from the tracking come up on the cleared floor with the figures this
+ * project recomputed for them.
  */
 
-import { factExternal, factNum, type Loaded, type Sample, type Season, type WindowFile } from "../data";
+import {
+  factExternal, factNum, type LedgerDays, type Loaded, type Sample, type Season, type WindowFile,
+} from "../data";
 import { contextDisplay, ROOM_TEXT_MIN_PX } from "../display";
 import { drawSlug } from "../inscription";
 import { BONE_RGB, SLUG_FAMILY } from "../palette";
@@ -51,16 +65,21 @@ import {
 import { actOf, ARRIVAL_TAIL } from "../timeline";
 import { label, LABEL_LINE_HEIGHT } from "../textatlas";
 import {
-  LEDGER_WINDOW_STOPS,
   LEDGER_WINDOW_WITHDRAW_PHASE,
   LEDGER_WINDOW_WRITING_SPAN,
   progressInWindowSpan,
   WINDOW_BEATS,
+  WINDOW_DURATION_SECONDS,
+  WINDOW_ONE_LEAD_SECONDS,
+  WINDOW_ONE_LEAD_SPAN,
   WINDOW_ONE_WITHDRAW_SPAN,
   windowSecondAtPhase,
 } from "../window-score";
-import { drawOpeningPlay } from "./players";
 import { drawSeasonField } from "./fieldlayer";
+import {
+  births, clearLedgerTableCaches, drawLedgerTable, ledgerClock, LEDGER_ONE_AFTER_LEAD_SECONDS,
+  unplacedAt, type LedgerClock,
+} from "./ledgertable";
 import { drawActCue, seasonClock } from "./shared";
 import type { Frame } from "./types";
 
@@ -159,8 +178,39 @@ const LEAGUE_ARC_OUTER = 212;
  *  older presenter integrations migrate to the semantic stops. */
 export const LEAGUE_ACCUM_K = 1.4;
 
-/** Compatibility exports; the canonical Ledger score is centralized. */
-export { LEDGER_WINDOW_STOPS, LEDGER_WINDOW_WRITING_SPAN };
+/** Compatibility export; the span the window season's spoken register is laid
+ *  out over, which THE STACK still reads through `ledgerUtterances`. */
+export { LEDGER_WINDOW_WRITING_SPAN };
+
+// --- 2015-16 on the calendar: the close, in seconds after it begins -----------
+/** How long the whole season's words stand before they are taken off. The
+ *  count beside the court has run on to the whole season by then. */
+const CROWD_HOLD_SECONDS = 8;
+/** How long the words take to come off, newest first. */
+const CROWD_OFF_SECONDS = 6;
+/** When the published categories start coming up: as the last words leave. */
+const BOARD_AFTER_SECONDS = 13;
+/** How long the categories take to come up, one after another. */
+const BOARD_WRITE_SECONDS = 7.5;
+/** How long before the season ends they start to leave, and how long before
+ *  it the last has gone. */
+const BOARD_LEAVE_SECONDS = 4;
+const BOARD_CLEAR_SECONDS = 0.5;
+
+const CLOSE_AT_SECONDS = windowSecondAtPhase(WINDOW_BEATS[3].from);
+const CLOSE_END_SECONDS = windowSecondAtPhase(WINDOW_BEATS[3].to);
+
+/** THE LEDGER's own stops inside 2015-16, for the presenter's rail: each beat
+ *  of the calendar, and where the published categories come up. */
+export const LEDGER_WINDOW_STOPS = [
+  { id: "one", title: "one shot",
+    at: (WINDOW_ONE_LEAD_SECONDS + LEDGER_ONE_AFTER_LEAD_SECONDS) / WINDOW_DURATION_SECONDS },
+  { id: "night", title: "one night", at: WINDOW_BEATS[1].from },
+  { id: "season", title: "day by day", at: WINDOW_BEATS[2].from },
+  { id: "whole", title: "the whole season", at: WINDOW_BEATS[3].from },
+  { id: "published", title: "what was published instead",
+    at: (CLOSE_AT_SECONDS + BOARD_AFTER_SECONDS) / WINDOW_DURATION_SECONDS },
+] as const;
 
 export function ledgerWindowWritingProgress(phase: number): number {
   return progressInWindowSpan(phase, LEDGER_WINDOW_WRITING_SPAN);
@@ -319,30 +369,6 @@ function referenceShare(seasons: Season[]): number {
   return refShare;
 }
 
-/**
- * Every phrase's first season, from `vocabulary.words_list` alone.
- *
- * THE FIRST SEASON OF THE CORPUS IS NOT A BIRTH SEASON, and this is an honesty
- * point rather than a compositional one. Nothing is new when everything is: the
- * record did not learn "Jump Shot" in 1996-97, that is merely the earliest
- * season anyone holds, and striking FIRST FILED over it would be the piece
- * asserting something its data cannot support. Only a phrase that is absent
- * from an earlier season we DO hold has a birth to disclose.
- */
-let firstFiled: Map<string, string> | null = null;
-function births(seasons: Season[]): Map<string, string> {
-  if (firstFiled) return firstFiled;
-  const seen = new Map<string, string>();
-  const founding = new Set(seasons[0]?.vocabulary.words_list ?? []);
-  for (const s of seasons) {
-    for (const w of s.vocabulary.words_list) {
-      if (!seen.has(w) && !founding.has(w)) seen.set(w, s.season);
-    }
-  }
-  firstFiled = seen;
-  return seen;
-}
-
 /** The phrases inside this season's ninety-per-cent set, head first. */
 function ninetySet(season: Season): { head: string; inside: Set<string> } {
   const d = season.classification.DESCRIPTION ?? {};
@@ -483,8 +509,9 @@ function utterancesFor(
 export function clearLedgerCaches(): void {
   utterances.clear();
   widths.clear();
-  firstFiled = null;
   refShare = 0;
+  crowds = new WeakMap();
+  clearLedgerTableCaches();
 }
 
 /** A term as one frame sets it, in court tenths: the type it puts down once
@@ -684,6 +711,10 @@ export function drawTerms(
  * in pixels, and `figureBoxes` hands the same lines, in court tenths, to the
  * registers that must not speak through them.
  */
+/** The clear floor a scoped figure block keeps from the sideline, as a share
+ *  of its name's size. */
+const FIGURE_BLOCK_INSET = 0.9;
+
 function figureTops(lines: number, size: number, nameHeight: number, lineHeight: number): number[] {
   // The recovered-set scope is the only multi-line value. Both display
   // profiles place that block above its heading: below it sits the inner
@@ -722,8 +753,12 @@ function figureBoxes(data: Loaded, names: string[], boxes: Box[]): Box[] {
     const cx = box.wx + box.w / 2;
     v.forEach((_, k) => {
       out.push({
-        // A scoped block shares one left edge; a single figure is centred.
-        wx: cx - (block > 0 ? block : spans[k]!) / 2,
+        // A scoped block shares one left edge, kept inside the court; a
+        // single figure is centred.
+        wx: block > 0
+          ? Math.max(COURT.x0 + size * FIGURE_BLOCK_INSET,
+            Math.min(COURT.x1 - size * FIGURE_BLOCK_INSET - block, cx - block / 2))
+          : cx - spans[k]! / 2,
         // Screen-down offsets, so court y goes the other way.
         wy: box.wy - (tops[k]! + valueSize * LABEL_LINE_HEIGHT / 2),
         w: spans[k]!,
@@ -937,14 +972,20 @@ export function drawLedgerHand(f: Frame): void {
   const year = st.year!;
   const season = data.byYear.get(year)!;
   const sample = data.samples.get(year);
+  // 2015-16 is written on the record's own calendar where that calendar is
+  // here: one shot, one night, then the window's days in order.
+  const days = countedDays(data, year);
+  const clock = days && st.act === 3 ? ledgerClock(f, days) : null;
 
   // The marks recede: here the description is the subject, and the dot is what
-  // the description is about.
+  // the description is about. Where the one shot is filed in the first beat
+  // the season before leaves on the shared entry, as it does under every
+  // rendering that draws something there; where it is not, the withdrawal is
+  // all the beat holds and takes the whole of it.
   drawSeasonField(f, {
-    dim: remains * 0.6, reveal: true, prewarm: true, entry: WINDOW_ONE_WITHDRAW_SPAN,
-    entryEven: true,
+    dim: remains * 0.6, reveal: true, prewarm: true,
+    ...(clock ? {} : { entry: WINDOW_ONE_WITHDRAW_SPAN, entryEven: true }),
   });
-  drawOpeningPlay(f, 345);
 
   // The labels still address the fixed-seed sample, and must. At full density a
   // label would live a fraction of a frame - the arrival window advances far
@@ -970,33 +1011,54 @@ export function drawLedgerHand(f: Frame): void {
   // way to the arriving season's as well.
   const here = ledgerUtterances(f, year);
   const caption = sample && here ? pinCaptionAsSet(f, season) : null;
+  // Under the one shot the season before's words are gone by the time it is
+  // filed: they leave over the lead, not over the beat.
   const previousArrival = st.act === 3
-    ? progressInWindowSpan(st.phase, WINDOW_ONE_WITHDRAW_SPAN)
+    ? progressInWindowSpan(st.phase, clock ? WINDOW_ONE_LEAD_SPAN : WINDOW_ONE_WITHDRAW_SPAN)
     : st.arrived;
-  if (st.prev !== null && previousArrival < 1) {
+  // A season written on its calendar has taken its own words off by its last
+  // frame, so none of them is left to recede under the season after.
+  const previousCounted = st.prev !== null && countedDays(data, st.prev) !== null;
+  if (st.prev !== null && previousArrival < 1 && !previousCounted) {
     const out = ledgerUtterances(f, st.prev);
     const before = data.byYear.get(st.prev);
     if (out) {
       drawTerms(f, out.terms, out.elapsed, out.interval, 1 - previousArrival,
-        giveWayTo(f, year, sample ? here : null, caption),
+        giveWayTo(f, year, sample && !clock ? here : null, caption),
         before ? pinCaptionAsSet(f, before) : null);
     }
   }
-  let speaking: Box[] = [];
-  if (sample && here) {
+  // The phrases being spoken on the court at this instant, for the table: the
+  // row that names the same phrase stands brighter while its word is up.
+  const lit = new Map<string, number>();
+  const rem = closeRemnant(f);
+  const writing = st.act === 3 ? ledgerWindowWritingProgress(st.phase) : st.arrived;
+  const edge = rem === null ? writing : rem;
+  if (sample && days && clock) {
+    // The pile's caption counts on the calendar the table counts on, and
+    // comes off with the words in the close.
+    const pile = Math.round(unplacedAt(days, data.slateFile?.day ?? -1, clock)
+      * calendarKept(clock));
+    drawCalendarWords(f, season, sample, days, clock, caption, pile > 0);
+    drawPinLabel(f, season, edge, pile);
+  } else if (sample && here) {
     const { terms, interval, elapsed } = here;
     // A word the caption leaves no room for is not spoken, so it holds no
     // floor against the scatter either.
-    speaking = terms.filter((t) => {
+    const spoken = terms.filter((t) => {
       const age = elapsed - t.j * interval;
       return age >= 0 && age < TERM_HOLD_SECONDS && termSet(f, t, caption) !== null;
     });
+    for (const t of spoken) {
+      const fresh = 1 - (elapsed - t.j * interval) / TERM_HOLD_SECONDS;
+      lit.set(t.phrase, Math.max(lit.get(t.phrase) ?? 0, fresh));
+    }
     // The league's names hold their ground against the grain too. They are the
     // whole of Act V's argument and a scatter label running through PASSING
     // makes them one more piece of noise. The pin's caption holds its ground
     // the same way — the same box the spoken register avoids, from the same
     // derivation, so the two readers cannot disagree about where it stands.
-    speaking = [...speaking, ...leagueObstacles(data, year)];
+    let speaking: Box[] = [...spoken, ...leagueObstacles(data, year)];
     // Its floor is the court-size box, as theirs are. Where a pixel floor sets
     // it larger than that, the labels are tested against it as set, below:
     // growing the floor itself with the type emptied the rim, where the
@@ -1014,9 +1076,6 @@ export function drawLedgerHand(f: Frame): void {
     // (measured: two share8-zero seconds with it, none without). Value
     // continuity at the boundary — the byte-identity that matters — needs
     // only rem(0) = 1, which the raw easing gives exactly.
-    const rem = closeRemnant(f);
-    const writing = st.act === 3 ? ledgerWindowWritingProgress(st.phase) : st.arrived;
-    const edge = rem === null ? writing : rem;
     drawLabels(f, sample, season, speaking, caption ? [caption.box] : [], edge);
     // The pile, named once. Labels stacked on a single point would be a
     // rendering bug; one line saying how many shots the record declined to
@@ -1039,6 +1098,287 @@ export function drawLedgerHand(f: Frame): void {
   // The Act II boundary named. Act V is omitted: the league's published
   // names arriving over the scatter IS this hand's Act V event.
   drawActCue(f, 2);
+
+  // The same phrases, counted beside the court.
+  drawLedgerTable(f, lit);
+}
+
+// --- 2015-16: THE WORDS ON THE RECORD'S OWN CALENDAR --------------------------
+//
+// In the one season whose calendar the record keeps and the cameras cover, the
+// description of a shot arrives when the shot does. It starts with one shot:
+// one phrase at one place, large, with nothing round it. Then the night that
+// shot was taken on, a handful of phrases, each still read on its own. Then
+// the window's days in order, and every word that has arrived stays, so the
+// court's own words crowd one another past reading while the table beside it
+// goes on counting them. The close runs on through the rest of the season,
+// holds the whole of it, and takes it off again before the season after.
+//
+// The words are the season's sample, as in every other season, each on the day
+// the record files it (`ledger_days.json:sample_day`): one shot in about a
+// hundred, which the table's footnote states from the sample's own figures.
+
+/** The newest word's ink, and what a word settles to once others have come:
+ *  more while the words are few enough to read, less once they are a crowd,
+ *  so that the crowd is still made of letters where it is thickest. */
+const WORD_FRESH_ALPHA = 0.92;
+const WORD_SETTLED_ALPHA = 0.5;
+const WORD_CROWDED_ALPHA = 0.14;
+/** How many arrivals a word takes to settle. */
+const WORD_FRESH_RUN = 14;
+/** How far along the calendar a word takes to come up: about half a second
+ *  of the night, and less than a tenth of one once the days are passing. */
+const WORD_ARRIVAL_SPAN = 0.02;
+/** The count of words by which the type has come down to its floor, and the
+ *  count by which the hairline from a word to its mark has gone. */
+const WORDS_AT_FLOOR = 250;
+const WORDS_TIED = 60;
+/** The first words each look for a side of their mark that is clear of the
+ *  words before them; past this many they stand where the plate has room. */
+const WORDS_PLACED = 40;
+/** Where the first beat says what is on the court, in court tenths. */
+const ONE_CAPTION_AT = { x: 0, y: 345 };
+
+/** The window season's calendar, where it is here and is this year's and
+ *  dates the sample that is loaded; null for every other season. */
+function countedDays(data: Loaded, year: number): LedgerDays | null {
+  const days = data.ledgerDays;
+  const sample = data.samples.get(year);
+  if (!days || days.year !== year || !sample) return null;
+  return days.sample_day.length === sample.n ? days : null;
+}
+
+/** The sample in the order its words arrive, and where on the calendar's
+ *  axis (`LedgerClock.at`) each one does. */
+interface Crowd {
+  seedDay: number;
+  order: Int32Array;
+  pos: Float64Array;
+}
+
+let crowds = new WeakMap<LedgerDays, Crowd>();
+
+/**
+ * A word arrives on its shot's day. The record ships no order inside a day,
+ * so a day's words are spaced evenly through it, in the sample's own order;
+ * the night's are spaced the same way through the night's rise, which is
+ * where the field beneath brings that day's marks up.
+ */
+function crowdOf(days: LedgerDays, seedDay: number): Crowd {
+  const have = crowds.get(days);
+  if (have && have.seedDay === seedDay) return have;
+  const n = days.sample_day.length;
+  const perDay = new Map<number, number>();
+  for (const d of days.sample_day) perDay.set(d, (perDay.get(d) ?? 0) + 1);
+  const seen = new Map<number, number>();
+  const at = new Float64Array(n);
+  days.sample_day.forEach((d, i) => {
+    const k = seen.get(d) ?? 0;
+    seen.set(d, k + 1);
+    at[i] = (d === seedDay ? -1 : d) + (k + 0.5) / perDay.get(d)!;
+  });
+  const order = Int32Array.from({ length: n }, (_, i) => i)
+    .sort((a, b) => at[a]! - at[b]! || a - b);
+  const crowd: Crowd = { seedDay, order, pos: Float64Array.from(order, (i) => at[i]!) };
+  crowds.set(days, crowd);
+  return crowd;
+}
+
+/** The type the calendar's words are set in while `count` of them stand:
+ *  large for one, down to the scatter's floor as they become a crowd. In
+ *  whole pixels, so the atlas holds a handful of sizes and not one a frame. */
+function crowdPx(f: Frame, count: number): number {
+  const room = contextDisplay(f.ctx) === "room";
+  const floor = Math.max(SCATTER_MIN_PX, f.view.s(SCATTER_TENTHS),
+    room ? ROOM_TEXT_MIN_PX.aside : 0);
+  const head = Math.max(floor * 1.6, f.view.s(TERM_BIRTH_TENTHS));
+  const k = Math.min(1, Math.log(Math.max(1, count)) / Math.log(WORDS_AT_FLOOR));
+  return Math.round(head + (floor - head) * k);
+}
+
+/** How much of the season's writing still stands: all of it until the close
+ *  has held the whole season a while, then none by the season's end. */
+function calendarKept(clock: LedgerClock): number {
+  if (clock.beat !== "close") return 1;
+  return 1 - smoothstep((clock.second - CLOSE_AT_SECONDS - CROWD_HOLD_SECONDS) / CROWD_OFF_SECONDS);
+}
+
+/** Where a word stands about its mark: to its right or its left, level with
+ *  it or a line above or below. */
+interface Side {
+  right: boolean;
+  rise: number;
+}
+const SIDES: readonly Side[] = [
+  { right: true, rise: 0 }, { right: false, rise: 0 },
+  { right: true, rise: 1 }, { right: true, rise: -1 },
+  { right: false, rise: 1 }, { right: false, rise: -1 },
+];
+
+function drawCalendarWords(
+  f: Frame,
+  season: Season,
+  sample: Sample,
+  days: LedgerDays,
+  clock: LedgerClock,
+  caption: CaptionSet | null,
+  /** Whether the pile's caption stands, for the words to give way to. */
+  pinReads: boolean,
+): void {
+  const { ctx, view, dpr, data, remains } = f;
+  const crowd = crowdOf(days, data.slateFile?.day ?? -1);
+  const n = crowd.order.length;
+  // How many have arrived: the first position past the calendar's.
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (crowd.pos[mid]! <= clock.at) lo = mid + 1;
+    else hi = mid;
+  }
+  // In the close the whole season stands, then leaves newest first.
+  const keep = n * calendarKept(clock);
+  const shown = Math.min(lo, Math.ceil(keep));
+  const count = Math.min(lo, keep) + clock.one;
+  const px = crowdPx(f, count);
+  const tied = Math.max(0, 1 - count / WORDS_TIED);
+
+  // What the words give way to: the league's names and the figures under
+  // them, each as far as it has come up, and the pin's caption once it reads.
+  const names = publishedInstead(data);
+  const boxes = leagueBoxes(names);
+  const presence = headingPresence(f, true, names.length);
+  const covers: { box: Box; presence: number }[] = [];
+  names.forEach((name, i) => {
+    if (presence[i]! <= 0) return;
+    covers.push({ box: boxes[i]!, presence: presence[i]! });
+    for (const box of figureBoxes(data, [name], [boxes[i]!])) {
+      covers.push({ box, presence: presence[i]! });
+    }
+  });
+  const sentinel = season.resolution.rim_sentinel;
+  if (caption && pinReads && sentinel?.is_refusal) covers.push({ box: caption.box, presence: 1 });
+
+  const lead = px * 0.6;
+  const tall = px * 1.15 / view.scale;
+  // The first words, each on the side of its mark that is clear of the words
+  // before it. Worked out at the size the first of them is set in, the
+  // largest any of them ever is, so a word keeps its side as the type comes
+  // down and as later words arrive.
+  const widest = crowdPx(f, 1);
+  const stood: { x0: number; x1: number; y: number }[] = [];
+  const sideOf = (text: string, x: number, y: number): Side => {
+    const reach = (widest * 0.6 + label(text, widest, dpr).width) / view.scale;
+    const high = widest * 1.15 / view.scale;
+    let chosen: Side | null = null;
+    let at = { x0: 0, x1: 0, y: 0 };
+    for (const side of SIDES) {
+      const b = {
+        x0: side.right ? x : x - reach,
+        x1: side.right ? x + reach : x,
+        y: y + side.rise * high,
+      };
+      // A phrase too long for either side at this size takes the roomier.
+      if (b.x0 < COURT.x0 || b.x1 > COURT.x1) {
+        if (chosen === null && side.rise === 0 && side.right === (x < 0)) { chosen = side; at = b; }
+        continue;
+      }
+      if (chosen === null || at.x0 < COURT.x0 || at.x1 > COURT.x1) { chosen = side; at = b; }
+      if (!stood.some((o) => b.x1 > o.x0 && b.x0 < o.x1 && Math.abs(b.y - o.y) < high)) {
+        chosen = side;
+        at = b;
+        break;
+      }
+    }
+    stood.push(at);
+    return chosen ?? SIDES[0]!;
+  };
+  /** Set a word beside its mark, as much of it as shows under what stands
+   *  there. Past the first words a word goes right of its mark, or left
+   *  where the right runs off the plate. */
+  const set = (
+    text: string, x: number, y: number, alpha: number, ring: number, side: Side | null,
+  ): void => {
+    const lab = label(text, px, dpr);
+    const reach = (lead + lab.width) / view.scale;
+    const right = side ? side.right : x + reach <= COURT.x1;
+    const wy = y + (side ? side.rise * tall : 0);
+    if (alpha <= 0.01) return;
+    const x0 = right ? x + lead / view.scale : x - reach;
+    const x1 = right ? x + reach : x - lead / view.scale;
+    let left = 1;
+    for (const c of covers) {
+      if (x1 > c.box.wx && x0 < c.box.wx + c.box.w
+        && Math.abs(wy - c.box.wy) < (c.box.h + tall) / 2) left = Math.min(left, 1 - c.presence);
+    }
+    const a = alpha * left * remains;
+    if (a <= 0.01) return;
+    const sx = view.sx(x);
+    const sy = view.sy(wy);
+    const my = view.sy(y);
+    if (tied > 0.01 || ring > 0.01) {
+      // While the words are few each is tied to its mark, as a spoken word is.
+      ctx.strokeStyle = `rgba(${BONE_RGB}, ${a * Math.max(tied, ring) * 0.7})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx + (right ? 3 : -3), my);
+      ctx.lineTo(sx + (right ? lead - 2 : -lead + 2), sy);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(${BONE_RGB}, ${a * Math.max(tied, ring)})`;
+      ctx.beginPath();
+      ctx.arc(sx, my, 1.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (ring > 0.01) {
+      ctx.strokeStyle = `rgba(${BONE_RGB}, ${a * ring})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(sx, my, Math.max(5, px * 0.3), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Inside the plate, whichever side it stands on: the margins beside the
+    // court belong to the table and the page.
+    const dx = Math.max(view.sx(COURT.x0) + 2, Math.min(view.sx(COURT.x1) - 2 - lab.width,
+      right ? sx + lead : sx - lead - lab.width));
+    ctx.globalAlpha = a;
+    ctx.drawImage(lab.canvas, dx, sy - lab.height / 2, lab.width, lab.height);
+    ctx.globalAlpha = 1;
+  };
+
+  ctx.save();
+  const vocab = sample.action_vocab;
+  // A settled word's ink, by how many stand.
+  const settledInk = WORD_SETTLED_ALPHA + (WORD_CROWDED_ALPHA - WORD_SETTLED_ALPHA)
+    * Math.min(1, Math.max(0, (count - WORDS_TIED) / (WORDS_AT_FLOOR * 2 - WORDS_TIED)));
+  // The one shot: the first word of the season, and the last to leave it.
+  const one = days.one;
+  const oneSide = sideOf(one.action, one.x, one.y);
+  const oneFresh = Math.max(0, 1 - shown / WORD_FRESH_RUN);
+  set(one.action, one.x, one.y,
+    (settledInk + (WORD_FRESH_ALPHA - settledInk) * oneFresh) * clock.one * Math.min(1, keep),
+    tied, oneSide);
+  for (let r = 0; r < shown; r++) {
+    const i = crowd.order[r]!;
+    // Origin-filed shots are held out; they are named collectively by the pin.
+    if (sample.pin[i] === 1) continue;
+    const text = vocab[sample.action[i] ?? -1];
+    if (!text) continue;
+    const side = r < WORDS_PLACED ? sideOf(text, sample.x[i]!, sample.y[i]!) : null;
+    const arriving = Math.min(1, (clock.at - crowd.pos[r]!) / WORD_ARRIVAL_SPAN);
+    const leaving = Math.min(1, keep - r);
+    const fresh = Math.max(0, 1 - (shown - 1 - r) / WORD_FRESH_RUN);
+    set(text, sample.x[i]!, sample.y[i]!,
+      (settledInk + (WORD_FRESH_ALPHA - settledInk) * fresh) * arriving * leaving, 0, side);
+  }
+  ctx.restore();
+
+  // What the first beat holds, said once, and gone as the night begins.
+  if (clock.beat === "one") {
+    const night = windowSecondAtPhase(WINDOW_BEATS[1].from);
+    const up = clock.one * (1 - smoothstep((clock.second - (night - 2)) / 1.5));
+    drawSlug(ctx, view, ["ONE SHOT · AS THE RECORD FILED IT", "A PHRASE AND A PLACE"],
+      ONE_CAPTION_AT, remains * up * 0.75, "voice");
+  }
 }
 
 /**
@@ -1183,14 +1523,21 @@ function drawLabels(
  * said nothing at all. Now the count is the sentinel's own `n` and the name is
  * the head of that same pile.
  */
-function drawPinLabel(f: Frame, season: Season, arrived: number): void {
+function drawPinLabel(
+  f: Frame,
+  season: Season,
+  arrived: number,
+  /** The count where the record's own calendar gives it, in place of the
+   *  season's count grown with arrival. */
+  counted?: number,
+): void {
   const { ctx, view, remains } = f;
   const sentinel = season.resolution.rim_sentinel;
   if (!sentinel || !sentinel.is_refusal) return;
 
   // The season's own measured count of refused shots, grown with arrival - not
   // a number scaled off a sample.
-  const count = Math.round(sentinel.n * Math.min(1, Math.max(0, arrived)));
+  const count = counted ?? Math.round(sentinel.n * Math.min(1, Math.max(0, arrived)));
   if (count === 0) return;
 
   // What the record refused to place, and what it called those shots. Both come
@@ -1206,6 +1553,30 @@ function drawPinLabel(f: Frame, season: Season, arrived: number): void {
   const { lift } = pinCaptionSet(f, lines.length, anchorY);
   drawSlug(ctx, view, lines, { x: sentinel.coord[0], y: anchorY }, remains * 0.85,
     "statement", -lift);
+}
+
+/**
+ * The published board's clock inside 2015-16: how far its writing has come,
+ * and once it is leaving, how much of it is left (null until then).
+ *
+ * Where the season is written on its calendar the board waits for the close:
+ * through the one shot, the night and the season the court carries only the
+ * record's phrases, and the categories come up once those have gone. Where the
+ * calendar is not here, the board keeps the span it always had.
+ */
+function windowBoard(f: Frame): { writing: number; rem: number | null } {
+  const { st, data } = f;
+  if (st.year === null || !countedDays(data, st.year)) {
+    return { writing: ledgerWindowWritingProgress(st.phase), rem: closeRemnant(f) };
+  }
+  const second = windowSecondAtPhase(st.phase);
+  const leave = CLOSE_END_SECONDS - BOARD_LEAVE_SECONDS;
+  return {
+    writing: Math.max(0, Math.min(1,
+      (second - CLOSE_AT_SECONDS - BOARD_AFTER_SECONDS) / BOARD_WRITE_SECONDS)),
+    rem: second <= leave ? null
+      : Math.max(0, 1 - (second - leave) / (BOARD_LEAVE_SECONDS - BOARD_CLEAR_SECONDS)),
+  };
 }
 
 /** A heading enters at the start of its lane and finishes by the next one. */
@@ -1232,11 +1603,12 @@ function headingPresence(f: Frame, inWindow: boolean, count: number): number[] {
   // without the scope that keeps it honest. Each departure is statable on the
   // fold's own calendar — value i completes leaving when the reverse clock
   // reads (i / names) of the window's days.
-  const rem = closeRemnant(f);
+  const board = inWindow ? windowBoard(f) : null;
+  const rem = board ? board.rem : null;
   // They accumulate across the act and settle into the mid-range, which by this
   // point in the piece is very nearly empty: the derived measures occupy exactly
   // the space the geometry vacated.
-  const writing = inWindow ? ledgerWindowWritingProgress(st.phase) : st.phase * LEAGUE_ACCUM_K;
+  const writing = board ? board.writing : st.phase * LEAGUE_ACCUM_K;
   const shown = inWindow ? count : Math.min(count, Math.ceil(writing * count));
   // The coda lifts the completed ring over every hand, and the ring runs
   // between these two arcs. The names leave first, together, inside the share
@@ -1283,8 +1655,9 @@ function drawPublishedInstead(f: Frame, inWindow: boolean): void {
   );
   const values = inWindow ? windowValues(data.window) : new Map<string, string[]>();
   const names = publishedInstead(data);
-  const rem = closeRemnant(f);
-  const writing = inWindow ? ledgerWindowWritingProgress(st.phase) : st.phase * LEAGUE_ACCUM_K;
+  const board = inWindow ? windowBoard(f) : null;
+  const rem = board ? board.rem : null;
+  const writing = board ? board.writing : st.phase * LEAGUE_ACCUM_K;
   const presence = headingPresence(f, inWindow, names.length);
 
   // Two arcs, because one cannot hold all the phrases without them running off
@@ -1327,7 +1700,12 @@ function drawPublishedInstead(f: Frame, inWindow: boolean): void {
           // A scoped value is one evidence block, not two unrelated captions.
           // Both lines share a left edge so the shorter share reads at once
           // with its longer scope statement.
-          const vx = blockWidth > 0 ? x - blockWidth / 2 : x - vl.width / 2;
+          // Inside the court, with the margin its own type asks for: a block
+          // wider than its name would otherwise start on the sideline.
+          const vx = blockWidth > 0
+            ? Math.max(view.sx(COURT.x0) + px * FIGURE_BLOCK_INSET,
+              Math.min(view.sx(COURT.x1) - px * FIGURE_BLOCK_INSET - blockWidth, x - blockWidth / 2))
+            : x - vl.width / 2;
           ctx.drawImage(vl.canvas, vx, y + tops[k]!, vl.width, vl.height);
         });
       }

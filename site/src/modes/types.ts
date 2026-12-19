@@ -7,15 +7,15 @@
  * piece that shows you several renderings of one record, none of which is the
  * record, makes that case in its own form rather than stating it.
  *
- * SEVEN IDS, SIX HANDS, AND THE SEVENTH IS NOT A HAND. THE STACK is a
- * different kind of thing from the six. The six each render the whole record
+ * SIX IDS, FIVE HANDS, AND THE SIXTH IS NOT A HAND. THE STACK is a
+ * different kind of thing from the five. The five each render the whole record
  * one way. THE STACK renders nothing of its own: it composites the
  * others' material over a single shared base, one named interpretive operation
  * at a time, starting from bare stone with everything switched off. A view that
  * lets you watch each rendering being APPLIED — and switch it back off — says
- * something the six cannot say standing beside each other, which is that the
+ * something the five cannot say standing beside each other, which is that the
  * image is made of decisions and none of them is the record. It is talk-mode
- * only and is not in the gallery rotation; `ROTATION` in ./index.ts stays six.
+ * only and is not in the gallery rotation; `ROTATION` in ./index.ts stays five.
  *
  * Every hand is a pure function of the same scrub float, and THE STACK of that
  * float plus a configuration that travels with it in the URL. None may hold
@@ -49,9 +49,7 @@ export interface Frame {
    *
    * It marks the presenter's rendering context and is independent of whether
    * the rail is showing; that is `navVisible`, so `?talk&nav=0` is still a talk
-   * frame with a clean plate for a capture. No hand reads it today: THE
-   * CENSUS's six-table apparatus lives in the rail's census panel, and its
-   * on-plate receipt keys on `navVisible` instead.
+   * frame with a clean plate for a capture. No hand reads it today.
    */
   talk: boolean;
   /** Whether the presenter/navigation panel is visibly occupying the frame. */
@@ -89,7 +87,7 @@ export interface Frame {
 export type Hand = (f: Frame) => void;
 
 export const MODE_IDS = [
-  "plate", "field", "ledger", "census", "measure", "hand", "stack",
+  "plate", "field", "ledger", "measure", "hand", "stack",
 ] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
@@ -97,7 +95,6 @@ export const MODE_TITLES: Record<ModeId, string> = {
   plate: "the plate",
   field: "the field",
   ledger: "the ledger",
-  census: "the census",
   measure: "the measure",
   hand: "the hand",
   stack: "the stack",

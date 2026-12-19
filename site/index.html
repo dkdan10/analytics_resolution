@@ -735,27 +735,6 @@
         color: rgba(232, 226, 214, 0.72);
       }
       .seg.beat .share { color: rgba(232, 226, 214, 0.65); }
-
-      #census-panel { padding: 2px 16px 24px; }
-      #census-panel h2, #census-panel h3 {
-        margin: 10px 0 5px;
-        font-size: 12px;
-        font-weight: 400;
-        letter-spacing: 0.12em;
-        color: rgba(232, 226, 214, 0.88);
-      }
-      #census-panel h3 { border-top: 1px solid rgba(232, 226, 214, 0.16); padding-top: 8px; }
-      #census-panel p { margin: 2px 0; color: rgba(232, 226, 214, 0.73); }
-      /* A count and its share are one figure and never part, and a name is
-         never broken to make room for them: a row too long for the column
-         sets the figure under its name, still at the column's right edge. */
-      #census-panel .census-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
-      #census-panel .census-row span:last-child {
-        flex: none;
-        margin-left: auto;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-      }
       .op.unavailable { opacity: 0.82; }
       body.display-room .op.unavailable { opacity: 1; }
       /* An operation the season cannot take says so in its sources' place,
@@ -781,14 +760,12 @@
       }
       .op.unavailable .op-glyph { color: rgba(232, 226, 214, 0.28); }
 
-      /* Stack/Census replace the long score. Compact only the nonessential
+      /* The Stack replaces the long score. Compact only the nonessential
          head rows so all eight Stack operations and ALL remain visible at the
          supported 720px lectern height. */
       #nav.stack-active .meta,
       #nav.stack-active #hands,
-      #nav.stack-active #keys,
-      #nav.census-active #hands,
-      #nav.census-active #keys { display: none; }
+      #nav.stack-active #keys { display: none; }
 
       /* The only thing a viewer should ever see go wrong. Composed, on the
          plate's own ground, in the plate's own type - a gallery wall may not

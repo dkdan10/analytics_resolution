@@ -168,7 +168,7 @@ def build():
     days = span_days(first, last)
 
     # Constant across the thirty, and asserted rather than assumed: if a season
-    # ever files a shot under a seventh taxonomy, THE CENSUS's header is wrong
+    # ever files a shot under a seventh taxonomy, the filing's header is wrong
     # and should say so rather than keep printing SIX.
     tax = {len(s["vocabulary"]["taxonomies"]) for s in seasons}
     if len(tax) != 1:

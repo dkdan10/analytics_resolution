@@ -120,14 +120,14 @@ function fmtFt(ft: number): string {
 }
 
 /** A share -> a struck numeral, not a label with a percent sign. Exported
- *  because THE CENSUS says a share the same way the plate does, or the floor
+ *  because a filing says a share the same way the plate does, or the floor
  *  holds two conventions for one quantity. */
 export function struckFigure(share: number): string {
   return (100 * share).toFixed(1).replace(".", "·");
 }
 
 /** How far apart a struck glyph's letters sit, as a fraction of its cap height.
- *  Exported because THE CENSUS has to MEASURE a word it is going to strike, and
+ *  Exported because a filing has to MEASURE a word it is going to strike, and
  *  a ruler set to different spacing from the pen lays out boxes for a string
  *  nobody draws. */
 export const STRIKE_LETTER_SPACING = 0.08;
@@ -234,8 +234,8 @@ function placementAt(ins: Inscription, t: number): Placement | null {
  * `rotation` lays the numeral tangent to the annulus, so the ring reads as a
  * garland around the void rather than a row of labels.
  *
- * Exported because THE CENSUS strikes its categories into the same floor by
- * the same idiom - one engraved system rather than two. Its words are
+ * Exported because other modules strike into the same floor by
+ * the same idiom - one engraved system rather than two. Their words are
  * the same KIND of claim as a season's figure, so they are cut the same way.
  */
 export function strike(
@@ -246,8 +246,8 @@ export function strike(
   px: number,
   alpha: number,
   rotation = 0,
-  /** The face's colour, when a caller has one the record supplied. THE CENSUS's
-   *  zone filing passes the league's own hue for that region — permitted
+  /** The face's colour, when a caller has one the record supplied. A zone
+   *  filing may pass the league's own hue for that region — permitted
    *  because ZONE *is* SHOT_ZONE_BASIC, so the colour exposes a classification
    *  rather than adding one. Everything else strikes in bone. */
   rgb: string = BONE_RGB,

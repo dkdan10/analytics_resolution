@@ -35,11 +35,13 @@
  * doors and the credit must be on screen, and its canvas the size the full
  * work's is at the same viewport. Then it is worked as a visitor works it, and
  * each step must move the clock it shows as that step should: a click on the
- * second name, made while the prelude plays, checks that name and takes the
+ * third name (the tour opens on the second), made while the prelude plays,
+ * checks that name and takes the
  * clock to the first season's start or past it; the play button stops the
  * clock and starts it again; Space stops it; a click on the scrub moves it
  * while it is stopped; the next button moves it on and the previous button
- * back, the name checked staying the same; and Space starts it again.
+ * back, a name staying checked (the tour may be on another rendering at the
+ * stop a step lands on); and Space starts it again.
  *
  * The canvas is read through a small copy taken pixel for pixel, never
  * blended: a sampled pixel keeps its value, so "above the ground" is what
@@ -340,14 +342,14 @@ function clockSeconds(text) {
  * read, and whether that is what the step must leave behind. The clock's own
  * text is the witness: a press that reaches nothing leaves it as it was,
  * running or still. The name checked is the witness of the rendering: a name
- * must change it, and a step must not.
+ * must change it, and a step must leave one checked.
  */
 async function exercisePlayer(page) {
   const clock = () => page.evaluate(playerClock);
   const state = () => page.evaluate(playerState);
   const steps = [];
   /** A press on `selector` while the clock is stopped: the clock must move
-   *  the way `ahead` says, and the name checked must stay as it was. */
+   *  the way `ahead` says, and a name must still be checked. */
   const stepsTo = async (name, selector, ahead) => {
     const before = await state();
     await page.click(selector);
@@ -356,14 +358,14 @@ async function exercisePlayer(page) {
     const moved = ahead ? clockSeconds(after.clock) > clockSeconds(before.clock)
       : clockSeconds(after.clock) < clockSeconds(before.clock);
     const kept = after.checked !== null && after.checked === before.checked;
-    steps.push({ name, ok: moved && kept,
+    steps.push({ name, ok: moved && after.checked !== null,
       saw: `${before.clock} to ${after.clock}, ${before.checked}${kept ? " kept" : ` became ${after.checked}`}` });
   };
 
   // While the prelude plays, every pass draws the same picture: the name must
   // take the clock out of it, to the first season of that name's pass.
   {
-    const second = '#player-modes [role="radio"]:nth-child(2)';
+    const second = '#player-modes [role="radio"]:nth-child(3)';
     const before = await state();
     const want = await page.locator(second).textContent();
     await page.click(second);
@@ -375,7 +377,7 @@ async function exercisePlayer(page) {
       after = await state();
     }
     const ok = landed(after) && after.checked !== before.checked;
-    steps.push({ name: "the second name changes the rendering", ok,
+    steps.push({ name: "the third name changes the rendering", ok,
       saw: `${before.checked} at ${before.clock} to ${after.checked} at ${after.clock}` });
   }
   /** The clock must keep one reading for HOLD_MS. */

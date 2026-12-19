@@ -145,8 +145,8 @@ function resize(): void {
  * from there, the way `WINDOW_BEATS` is one definition read by the rail and by
  * the hand. `a` applies all eight at once. Those keys are LIVE ONLY WHILE
  * THE STACK IS PINNED: a key that silently mutates a configuration nothing on
- * screen is showing is worse than no key, and `c` belongs to nobody while THE
- * CENSUS is drawing.
+ * screen is showing is worse than no key, and `c` belongs to nobody while
+ * another rendering is drawing.
  *
  * `cycleMode` and `stack` are passed in rather than reached for, because the
  * rail owns the mode override and the operation mask and there is exactly one
@@ -359,7 +359,8 @@ function playerStart(
   }
   const local = wrapLoop(selection.offset, schedule.duration);
   return {
-    offset: toPass(passOfMode(named), local, schedule.duration, LOOP_END_GUARD_S),
+    offset: toPass(
+      passOfMode(named, local, schedule), local, schedule.duration, LOOP_END_GUARD_S),
     paused,
   };
 }

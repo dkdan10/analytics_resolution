@@ -3,10 +3,11 @@
  *
  * It holds no canvas context and draws nothing. The frame on screen is the
  * full work's, drawn by the same call from the same clock; the panel only
- * pauses that clock or moves it. The full work draws each rendering in a pass
- * of its own, so a name moves the clock to the same instant in that
- * rendering's pass, and every other move keeps the pass the clock is in and
- * changes only where in the loop it is. Either way a visitor changes when the
+ * pauses that clock or moves it. Each pass of the full work moves between the
+ * renderings, and each pass gives a stretch of the loop to a different one
+ * (`tour.ts`), so a name moves the clock to the same instant in the pass
+ * where that rendering draws it, and every other move keeps the pass the
+ * clock is in and changes only where in the loop it is. Either way a visitor changes when the
  * picture is, and every frame the panel can bring up is one the full work's
  * own address reaches.
  *
@@ -243,8 +244,9 @@ export class Player {
   }
 
   /**
-   * Show the same instant in another rendering: the clock moves to that
-   * rendering's pass and keeps where in the loop it is. The prelude draws the
+   * Show the same instant in another rendering: the clock moves to the pass
+   * in which that rendering draws this stretch of the loop, and keeps where
+   * in the loop it is. The prelude draws the
    * same picture in every pass, so there a name moves to the start of the
    * first season in that pass instead, and a press always changes the picture.
    */
@@ -254,7 +256,8 @@ export class Player {
     const local = stateAt(now, this.schedule).act === 0 && first
       ? first.start
       : wrapLoop(now, this.loop);
-    this.transport.seek(toPass(passOfMode(id), local, this.loop, LOOP_END_GUARD_S));
+    this.transport.seek(
+      toPass(passOfMode(id, local, this.schedule), local, this.loop, LOOP_END_GUARD_S));
   }
 
   /** The rendering after the one on screen, in the full work's order, the

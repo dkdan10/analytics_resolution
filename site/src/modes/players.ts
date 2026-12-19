@@ -20,9 +20,7 @@ import { strokeReach } from "../game";
 import { BONE_RGB } from "../palette";
 import { COURT, type View } from "../plate";
 import { WINDOW_BEATS, WINDOW_DURATION_SECONDS, WINDOW_ONE_LEAD_SECONDS } from "../window-score";
-import { drawSlug } from "../inscription";
 import { windowBaseClock } from "./fieldlayer";
-import type { Frame } from "./types";
 
 /** The columns a body's position is read from: the paint's, the game's and
  *  the slate's stroke tables all carry them. */
@@ -482,95 +480,4 @@ const WORDS = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN",
 
 export function spell(n: number): string {
   return WORDS[n] ?? String(n);
-}
-
-/** The scenes this frame's data can play, or null before the paint is in. */
-export function programmeOf(f: Frame): { strokes: Strokes; programme: SceneSlot[] } | null {
-  const { data, st } = f;
-  const strokes = data.strokes();
-  const m = data.measures();
-  const season = st.year === null ? undefined : data.byYear.get(st.year);
-  const sf = data.slateFile;
-  if (!strokes || !data.paint || !m || !season || !sf) return null;
-  return { strokes, programme: sceneProgramme(strokes, data.paint, m, season, sf.day) };
-}
-
-/**
- * How every rendering that has no tracked motion of its own opens 2015-16:
- * the one shot, played once as the cameras held it, while the season before
- * recedes. The shooter is ringed the instant the ball leaves, which is the
- * only instant of these five seconds the shot record keeps.
- */
-export function drawOpeningPlay(f: Frame, captionY: number, carryOn = false): void {
-  const { ctx, view, st, data, remains } = f;
-  if (st.act !== 3 || !data.paint) return;
-  const one = WINDOW_BEATS.find((b) => b.id === "one")!;
-  if (!carryOn && st.phase >= one.to) return;
-  const floor = programmeOf(f);
-  const hero = floor?.programme[0];
-  if (!floor || !hero) return;
-  const sec = st.phase * WINDOW_DURATION_SECONDS;
-  // `carryOn`: the scenes go on through the night and the season, each ending
-  // in its ring, for a rendering whose marks are the shots themselves.
-  for (const play of scenesAt(carryOn ? floor.programme : [hero], sec)) {
-    drawScene(ctx, view, floor.strokes, play, remains, {
-      standDown: (play.after - 0.25) / 0.6,
-      ring: true,
-    });
-    if (play.slot !== hero) continue;
-    drawSlug(ctx, view, [
-      `THE ${spell(Math.round(data.paint.stroke_seconds))} SECONDS BEFORE ONE SHOT · AS THE CAMERAS TRACKED THEM`,
-      "SOLID: THE TEAM WITH THE BALL · OPEN: THE TEAM DEFENDING",
-    ], { x: 0, y: captionY }, remains * play.alpha * 0.75, "voice");
-  }
-}
-
-// --- the one possession, on the game's own paths ------------------------------
-
-/** The columns of the found game's stroke table read here. */
-interface GamePaths extends Paths {
-  n: number;
-  kind: Uint8Array;
-}
-
-/**
- * The bodies of the one possession THE PLATE and THE HAND draw from the found
- * game, standing at the head of the lines being laid. The game's table does
- * not say which five are which, so every body is drawn alike.
- *
- * `clipSeconds` is `window-score.ts:windowOneClipSeconds`: nothing through the
- * lead, then one for one. The bodies come up standing on the clip's first
- * frame as the lead ends, and stand down once the ball has left.
- */
-export function drawClipBodies(
-  ctx: CanvasRenderingContext2D,
-  view: View,
-  gm: GamePaths,
-  starts: ArrayLike<number>,
-  durations: ArrayLike<number>,
-  clip: { f0: number; f1: number },
-  hz: number,
-  windowSeconds: number,
-  alpha: number,
-): void {
-  const clipSeconds = Math.max(0, windowSeconds - WINDOW_ONE_LEAD_SECONDS);
-  const length = (clip.f1 - clip.f0) / hz;
-  const up = smooth((windowSeconds - (WINDOW_ONE_LEAD_SECONDS - HERO_STAND_SECONDS))
-    / SCENE_IN_SECONDS);
-  const down = 1 - smooth((clipSeconds - length - 0.4) / 1.6);
-  const a = alpha * Math.min(up, down);
-  if (a <= 0.01) return;
-  const frame = Math.min(clip.f1, clip.f0 + clipSeconds * hz);
-  ctx.save();
-  clipToCourt(ctx, view);
-  for (const ballPass of [false, true]) {
-    for (let i = 0; i < gm.n; i++) {
-      if ((gm.kind[i] === 1) !== ballPass) continue;
-      const at0 = starts[i]!;
-      if (at0 > frame || at0 + durations[i]! < frame) continue;
-      const p = bodyAt(gm, i, frame - at0);
-      drawBody(ctx, view, p.x, p.y, ballPass ? "ball" : "plain", a);
-    }
-  }
-  ctx.restore();
 }

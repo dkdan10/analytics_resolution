@@ -192,7 +192,7 @@ FADEAWAY_FIRST_YEAR = 2001
 
 # Every taxonomy the record applies to a shot, added up: shot type, made/missed,
 # zone, range, area, and the description. This is the size of the machine's
-# whole vocabulary for saying what happened, and THE CENSUS tallies it live.
+# whole vocabulary for saying what happened, and the filing tallies it live.
 EXPECTED_CATEGORIES = {1996: 31, 2000: 47, 2007: 72, 2015: 75, 2024: 70}
 # The five taxonomies that never move; only the description grows.
 FIXED_TAXONOMIES = {
@@ -216,6 +216,10 @@ EXPECTED_WINDOW_ARCHIVES = 636
 EXPECTED_WINDOW_SHELLS = 4
 EXPECTED_WINDOW_MISNAMED = 10
 EXPECTED_WINDOW_DATES = ("2015-10-27", "2016-01-23")
+# How far past its own stated residual the one possession's filed coordinate may
+# lie from the tracked release: both points are rounded to a tenth of a foot.
+# The gate's own figure, held here and not read from ledger_days.json.
+ONE_SHOT_ROUNDING_FT = 0.1
 
 # How many of the record's filed shots survive the geometric join check.
 # Measured across all 632 games on 2026-08-08: 0.4545. This floor sits below
@@ -654,6 +658,13 @@ REQUIRED_ARTIFACTS = [
     Artifact("paint.json", "json"),
     Artifact("paint_strokes.bin", "bin"),
     Artifact("paint_index.bin", "bin"),
+    # THE CROWD: fetched - the night and season of 2015-16 draw it - so it
+    # ships. The paint's kind of canvas in bulk (pipeline/crowd.py): control
+    # points, a canvas number, a body slot and a day. No player, no game, no
+    # event, no clock; the join behind each canvas stays under data/window/.
+    Artifact("crowd.json", "json"),
+    Artifact("crowd_strokes.bin", "bin"),
+    Artifact("crowd_index.bin", "bin"),
     # THE SLATE: fetched - the night beat draws it - so it ships. One found
     # 15-second span of the Dec 5 2015 slate, every trackable body's folded
     # path, the paint's own treatment. No player, no game, no event, no clock;
@@ -704,6 +715,16 @@ REQUIRED_ARTIFACTS = [
     # arrival order the record preserves is drawn in that order - cannot be
     # made without the calendar. Reviewed, not defaulted.
     Artifact("points_by_day/season_2015.bin", "bin"),
+    # THE LEDGER's calendar for the window season: one count per (day,
+    # description) and nothing finer, the day each shot of the already-shipped
+    # sample was filed on, and the record's own description and coordinate for
+    # the one possession game.json opens the window on. PUBLIC because the
+    # piece fetches it: in 2015-16 THE LEDGER's table counts day by day and its
+    # words arrive on the day the record files them. It carries no player, no
+    # team and no clock; the counts are an aggregate one step more dated than
+    # seasons.json's, and the dated sample rows are 2,000 shots the same
+    # public record dates per game. Reviewed, not defaulted.
+    Artifact("ledger_days.json", "json"),
     # THE FIELD's hues and what they measurably separate by. NOT
     # served: nothing fetches it, and the piece cites no figure from it on
     # screen, which is the whole of the publish rule. The hues themselves live
@@ -967,7 +988,7 @@ def group_vocabulary(g, ctx):
 
 # --- group: the filing -------------------------------------------------------
 #
-# THE CENSUS strikes one word per category into the floor at the place the
+# the filing strikes one word per category into the floor at the place the
 # record put that category's shots, so `classification_place` is now LOAD-BEARING
 # GEOMETRY: a wrong entry does not print a wrong number, it puts a word somewhere
 # the category is not, and nothing on screen would look broken.
@@ -1047,7 +1068,7 @@ SENTINEL_FG_BAND = (0.70, 0.87)
 
 # The three categories the record names and this plate cannot hold. Measured,
 # not assumed: every season files backcourt shots beyond the halfcourt line, so
-# their mean lands off the plate and THE CENSUS refuses to strike them.
+# their mean lands off the plate and the filing refuses to strike them.
 BEYOND_THE_PLATE = {"ZONE": "Backcourt", "RANGE": "Back Court Shot", "AREA": "Back Court(BC)"}
 
 
@@ -1156,7 +1177,7 @@ def group_filing(g, ctx):
             for cat, e in got.items():
                 if cat not in cats:
                     continue
-                # The two artifacts must be counting the same shots. THE CENSUS
+                # The two artifacts must be counting the same shots. the filing
                 # sizes a word by its share out of `classification` and places it
                 # from here, so a disagreement would draw a word at one
                 # category's size in another's position.
@@ -1226,7 +1247,7 @@ def group_filing(g, ctx):
     g.check("the three backcourt categories land beyond the plate in every season", beyond, [])
     g.check("every other category lands on the plate", on_plate, [])
 
-    # The measured driver both THE CENSUS and THE LEDGER read. One number, so
+    # The measured driver both the filing and THE LEDGER read. One number, so
     # the two hands' text density cannot disagree.
     identity, sums = [], []
     for year, row in sorted(seasons.items()):
@@ -1242,10 +1263,10 @@ def group_filing(g, ctx):
             k = cov.get(title)
             if not isinstance(k, int) or not 1 <= k <= len(cats):
                 sums.append(f"{row['season']}:{title} covering_90pct={k} of {len(cats)}")
-    g.check("the ledger's label budget is the census's DESCRIPTION budget", identity, [])
+    g.check("the ledger's label budget is the filing's DESCRIPTION budget", identity, [])
     g.check("every taxonomy's ninety-per-cent set fits inside that taxonomy", sums, [])
 
-    # --- which taxonomy THE CENSUS files, and when -------------------------
+    # --- which taxonomy the filing files, and when -------------------------
     #
     # RE-DERIVED HERE, not read back. It is a six-line rule and this is a second
     # implementation of it on purpose - the same footing pipeline/checks/ stands
@@ -1365,7 +1386,7 @@ def group_filing(g, ctx):
 
     # --- the pin is followed -----------------------------------------------
     # `samples/*.json:pin` and `classification_place` both derive from the one
-    # `resolution.rim_sentinel.coord`, so THE CENSUS cannot draw six seasons'
+    # `resolution.rim_sentinel.coord`, so the filing cannot draw six seasons'
     # refusals twice, once under the pin and once inside a category's mean
     # position. That is true by construction and would otherwise be protected
     # by nothing; gated here so a regenerated artifact cannot quietly stop
@@ -1517,7 +1538,7 @@ def group_shot_artifacts(g, ctx):
         g.check("the set of coordinates where the two zone readings differ",
                 0, POINTS_ZONE_DISAGREEING_COORDS)
 
-    # The contradiction that prompted THE CENSUS: the tallies must equal the
+    # The contradiction that prompted the filing: the tallies must equal the
     # figures the plate strikes into the floor, for every season.
     drift = []
     for year, row in sorted(seasons.items()):
@@ -1527,11 +1548,11 @@ def group_shot_artifacts(g, ctx):
             continue
         mid = cls["ZONE"].get("Mid-Range", 0)
         if abs(mid / row["attempts"] - row["mid_share"]) > 1e-9:
-            drift.append(f"{row['season']}: census {mid / row['attempts']:.4f} "
+            drift.append(f"{row['season']}: classification {mid / row['attempts']:.4f} "
                          f"!= {row['mid_share']:.4f}")
         if sum(cls["TYPE"].values()) != row["attempts"] - row["shot_type_nulls"]:
             drift.append(f"{row['season']}: TYPE counts do not sum to attempts")
-    g.check("census figures equal the struck figures", drift, [])
+    g.check("classification figures equal the struck figures", drift, [])
 
     _points_by_day_gate(g, ctx, seasons)
 
@@ -3380,6 +3401,115 @@ def group_slate(g, ctx):
            f"fully live, {s['span']['games_present']} present")
 
 
+# --- group: the crowd --------------------------------------------------------
+
+# The crowd's records, pinned here so the artifact cannot widen them: a first
+# vertex, a count, a canvas number, a kind, a body slot and a day; and the
+# paint's own vertex. Nothing in either names a player, a game or a clock.
+CROWD_INDEX_LAYOUT = ("<IHHBBB", 11)
+CROWD_VERTEX_LAYOUT = ("<hhHH", 8)
+
+
+def group_crowd(g, ctx):
+    """THE CROWD: a few possessions from every tracked game, and many from one
+    night, decoded from the bytes the site serves (pipeline/crowd.py)."""
+    c = ctx.json(g, "crowd.json")
+    if c is None:
+        return
+    g.section("The crowd: the night and the season of 2015-16, in possessions")
+
+    g.check("the crowd's records are the pinned ones",
+            [[c["files"]["index"]["record"], c["files"]["index"]["bytes_per_record"]],
+             [c["files"]["vertices"]["record"], c["files"]["vertices"]["bytes_per_record"]]],
+            [list(CROWD_INDEX_LAYOUT), list(CROWD_VERTEX_LAYOUT)])
+    text = json.dumps(c).lower()
+    g.check("the crowd names no player, game, event or clock",
+            [k for k in ("player_id", "playerid", "game_id", "gameid", "event_id",
+                         "eventid", "game_clock", "team_id") if k in text], [])
+    s = ctx.json(g, "slate.json")
+    w = ctx.json(g, "window.json")
+    if s is not None and w is not None:
+        g.check("the crowd's night and day zero are the slate's and the corpus's",
+                [c["night"]["date"], c["night"]["day"], c["day0"]],
+                [s["date"], s["day"], w["corpus"]["date_first"]])
+
+    vbuf = ctx.raw(g, "crowd_strokes.bin")
+    ibuf = ctx.raw(g, "crowd_index.bin")
+    if vbuf is None or ibuf is None:
+        return
+    irec, isz = CROWD_INDEX_LAYOUT
+    vrec, vsz = CROWD_VERTEX_LAYOUT
+    strokes = [struct.unpack_from(irec, ibuf, i * isz) for i in range(len(ibuf) // isz)]
+    verts = [struct.unpack_from(vrec, vbuf, i * vsz) for i in range(len(vbuf) // vsz)]
+    g.check("crowd_index.bin holds the stroke count it declares",
+            [len(ibuf) % isz, len(strokes), c["files"]["index"]["records"]],
+            [0, c["strokes"], c["strokes"]])
+    g.check("crowd_strokes.bin holds the vertex count it declares",
+            [len(vbuf) % vsz, len(verts), c["files"]["vertices"]["records"]],
+            [0, c["vertices"], c["vertices"]])
+    if not strokes or not verts:
+        return
+
+    at, broken = 0, []
+    for i, (first, count, _cv, _kind, _slot, _day) in enumerate(strokes):
+        if first != at or count < 2:
+            broken.append(i)
+        at = first + count
+    g.check("the crowd's index partitions its vertex array",
+            [broken[:5], at], [[], len(verts)])
+
+    # Canvases, rebuilt from the index: numbered from zero without a gap, the
+    # ball in each (its path may be in more than one piece), one day each.
+    canvases = {}
+    for _first, _count, cv, kind, _slot, day in strokes:
+        k = canvases.setdefault(cv, {"balls": 0, "bodies": 0, "days": set()})
+        k["balls" if kind == 1 else "bodies"] += 1
+        k["days"].add(day)
+    order = sorted(canvases)
+    g.check("the crowd's canvas counts are the bytes' own",
+            [order == list(range(len(order))), len(order),
+             c["season_canvases"] + c["night_extra_canvases"]],
+            [True, c["canvases"], c["canvases"]])
+    g.check("every canvas of the crowd has the ball, at least ten bodies and one day",
+            [cv for cv in order
+             if canvases[cv]["balls"] < 1 or canvases[cv]["bodies"] < 10
+             or len(canvases[cv]["days"]) != 1][:5], [])
+    days = [min(canvases[cv]["days"]) for cv in order]
+    season = days[:c["season_canvases"]]
+    g.check("the season's canvases are filed in the order of their days",
+            [i for i in range(1, len(season)) if season[i] < season[i - 1]][:5], [])
+    night = c["night"]["day"]
+    g.check("the canvases after the season's are all the night's, and the night's count is the bytes'",
+            [sorted(set(days[c["season_canvases"]:]) - {night}),
+             sum(1 for d in days if d == night)],
+            [[], c["night_canvases"]])
+
+    span_frames = round(c["stroke_seconds"] * 25)
+    bent, fastest, longest = [], 0.0, 0
+    for i, (first, count, _cv, _kind, _slot, _day) in enumerate(strokes):
+        longest = max(longest, sum(v[2] for v in verts[first + 1:first + count]))
+        for j in range(first + 1, first + count):
+            x0, y0 = verts[j - 1][0], verts[j - 1][1]
+            x1, y1, dt, arc = verts[j]
+            if math.hypot(x1 - x0, y1 - y0) / 10.0 > arc / 10.0 + QUANTUM_FT:
+                bent.append(i)
+                break
+            if dt:
+                fastest = max(fastest, (arc / 10.0) / (dt / 25.0))
+    g.check("no crowd chord outruns its own arc beyond the storage quantum", bent[:5], [])
+    g.holds("no crowd span implies an impossible speed",
+            fastest <= MAX_PAINT_SPEED_FT_S,
+            f"fastest {fastest:.1f} ft/s <= {MAX_PAINT_SPEED_FT_S}")
+    g.holds("no crowd stroke runs longer than the canvas it belongs to",
+            longest <= span_frames, f"longest {longest} frames <= {span_frames}")
+    g.check("the shipped bytes reproduce the crowd's declared arc and painted frames",
+            [sum(v[3] for v in verts), sum(v[2] for v in verts)],
+            [c["arc_tenths_total"], c["painted_frames"]])
+    g.info(f"{len(order)} canvases ({c['season_canvases']} season, "
+           f"{c['night_canvases']} on {c['night']['date']}), {len(strokes)} strokes, "
+           f"{len(verts)} vertices")
+
+
 # --- group: the game ---------------------------------------------------------
 
 
@@ -3576,6 +3706,185 @@ def group_game(g, ctx):
 
 
 # --- group: traces -----------------------------------------------------------
+
+
+def group_ledger_days(g, ctx):
+    """THE LEDGER's calendar: the window season's descriptions, day by day.
+
+    Six claims, six checks, none of them taken from the artifact's own word.
+    Each phrase's days sum to the season's tally in seasons.json; the calendar
+    is the window's; each day's total stands on that day's points_by_day total,
+    the difference being exactly the shots the halfcourt drops; the pile the
+    record declines to place is, each day, the points filed on its coordinate
+    that day; every shot of
+    the shipped sample stands on a coordinate the calendar files that same day;
+    and the one possession's row is where game.json's tracked release says it
+    is, filed that night under a description the table counts that night.
+    """
+    seasons = ctx.seasons(g)
+    ld = ctx.json(g, "ledger_days.json")
+    if not seasons or ld is None:
+        return
+    g.section("The ledger's calendar: descriptions by day")
+    year = int(EXPECTED_WINDOW_DATES[0][:4])
+    row = seasons.get(year)
+    if row is None or ld.get("year") != year:
+        g.fail("the ledger's days sum to the season's own descriptions",
+               f"ledger_days.json is for {ld.get('year')}, the window season is {year}")
+        return
+    phrases, days, counts = ld["phrases"], ld["days"], ld["counts"]
+    shape_ok = (len(counts) == len(days)
+                and all(isinstance(r, list) and len(r) == len(phrases) for r in counts)
+                and all(isinstance(v, int) and v >= 0 for r in counts for v in r))
+
+    # --- 1. the tally ------------------------------------------------------
+    tally = row["classification"]["DESCRIPTION"]
+    sum_issues = []
+    if not shape_ok:
+        sum_issues.append("counts is not one row of whole non-negative counts per day")
+    else:
+        if sorted(phrases) != sorted(tally):
+            sum_issues.append(f"{len(set(phrases) ^ set(tally))} phrases are in one "
+                              "artifact and not the other")
+        for j, phrase in enumerate(phrases):
+            got = sum(r[j] for r in counts)
+            if phrase in tally and got != tally[phrase]:
+                sum_issues.append(f"{phrase}: days sum to {got}, the season files "
+                                  f"{tally[phrase]}")
+        if sum(sum(r) for r in counts) != row["attempts"]:
+            sum_issues.append(f"total {sum(sum(r) for r in counts)} != attempts "
+                              f"{row['attempts']}")
+    g.check("the ledger's days sum to the season's own descriptions", sum_issues, [])
+    if not shape_ok:
+        return
+
+    # --- 2. the calendar ---------------------------------------------------
+    cal_issues = []
+    d0 = _date.fromisoformat(EXPECTED_WINDOW_DATES[0])
+    d1 = _date.fromisoformat(EXPECTED_WINDOW_DATES[1])
+    if ld["day0"] != EXPECTED_WINDOW_DATES[0]:
+        cal_issues.append(f"day0 {ld['day0']} != window start {EXPECTED_WINDOW_DATES[0]}")
+    if ld["window_last_day"] != (d1 - d0).days:
+        cal_issues.append(f"window_last_day {ld['window_last_day']} != {(d1 - d0).days}")
+    if ld["window_days"] != (d1 - d0).days + 1:
+        cal_issues.append(f"window_days {ld['window_days']} != {(d1 - d0).days + 1}")
+    if days != sorted(set(days)) or (days and days[0] < 0):
+        cal_issues.append("days are not ascending, distinct and non-negative")
+    if days and days[-1] != ld["last_day"]:
+        cal_issues.append(f"last day filed {days[-1]} != declared {ld['last_day']}")
+    if any(sum(r) == 0 for r in counts):
+        cal_issues.append("a day is filed with no shots on it")
+    meta = row.get("points_by_day") or {}
+    for key in ("day0", "window_last_day", "window_days", "last_day"):
+        if meta.get(key) != ld.get(key):
+            cal_issues.append(f"{key} {ld.get(key)} != seasons.json points_by_day "
+                              f"{meta.get(key)}")
+    g.check("the ledger's days are the window's own calendar", cal_issues, [])
+
+    # --- 3. each day against the points filed that day -----------------------
+    sj = ctx.json(g, f"samples/season_{year}.json")
+    buf = ctx.raw(g, f"points_by_day/season_{year}.bin")
+    if sj is None or buf is None or len(buf) % DAY_POINT_DTYPE.itemsize:
+        return
+    rec = decode_points_by_day(buf)
+    rday = rec["day"].astype(np.int64)
+    on_floor = np.bincount(rday, weights=rec["n"].astype(np.float64),
+                           minlength=(max(days) if days else 0) + 1).astype(np.int64)
+    day_issues = []
+    filed = {d: sum(r) for d, r in zip(days, counts)}
+    short = [d for d in days if d >= len(on_floor) or filed[d] < int(on_floor[d])]
+    if short:
+        day_issues.append(f"{len(short)} days file fewer descriptions than the floor "
+                          f"holds shots that day; first day {short[0]}")
+    unfiled = [int(d) for d in np.unique(rday) if int(d) not in filed]
+    if unfiled:
+        day_issues.append(f"{len(unfiled)} days hold shots and file no description")
+    over = sum(filed.values()) - int(rec["n"].astype(np.int64).sum())
+    if over != sj["backcourt_or_oob_dropped"]:
+        day_issues.append(f"descriptions exceed the floor's shots by {over}, the "
+                          f"halfcourt drops {sj['backcourt_or_oob_dropped']}")
+    g.check("each day's descriptions stand on that day's points", day_issues, [])
+
+    # --- 3b. the pile the record declines to place, by day ----------------------
+    # The caption on the court counts it on the table's calendar, so each day's
+    # figure is held to the points filed on that coordinate that day.
+    pile_issues = []
+    sentinel = row["resolution"]["rim_sentinel"]
+    unplaced = ld.get("unplaced")
+    if (not isinstance(unplaced, list) or len(unplaced) != len(days)
+            or not all(isinstance(v, int) and v >= 0 for v in unplaced)):
+        pile_issues.append("unplaced is not one whole non-negative count per day")
+    else:
+        here = (rec["x"] == sentinel["coord"][0]) & (rec["y"] == sentinel["coord"][1])
+        on_pile = np.bincount(rday[here], weights=rec["n"][here].astype(np.float64),
+                              minlength=(max(days) if days else 0) + 1).astype(np.int64)
+        wrong = [d for d, v in zip(days, unplaced) if d >= len(on_pile) or v != int(on_pile[d])]
+        if wrong:
+            pile_issues.append(f"{len(wrong)} days count a different pile than the points "
+                               f"filed on {tuple(sentinel['coord'])} that day; first day {wrong[0]}")
+        if sum(unplaced) != sentinel["n"]:
+            pile_issues.append(f"days sum to {sum(unplaced)}, the season's sentinel "
+                               f"holds {sentinel['n']}")
+    g.check("the unplaced pile's days are the points filed on its coordinate", pile_issues, [])
+
+    # --- 4. the sample's days -------------------------------------------------
+    sample_issues = []
+    sd = ld["sample_day"]
+    if len(sd) != sj["n"]:
+        sample_issues.append(f"{len(sd)} sample days for {sj['n']} sample shots")
+    else:
+        span_y = HALF_Y_MAX - HALF_Y_MIN + 1
+        size = (500 + 1) * span_y
+        cell = (rec["x"].astype(np.int64) + 250) * span_y + (rec["y"].astype(np.int64) - HALF_Y_MIN)
+        on_day = set((rday * size + cell).tolist())
+        column = {p: j for j, p in enumerate(phrases)}
+        row_of = {d: i for i, d in enumerate(days)}
+        nowhere = unnamed = 0
+        used = {}
+        for i, d in enumerate(sd):
+            key = d * size + (sj["x"][i] + 250) * span_y + (sj["y"][i] - HALF_Y_MIN)
+            if key not in on_day:
+                nowhere += 1
+            phrase = sj["action_vocab"][sj["action"][i]]
+            used[(d, phrase)] = used.get((d, phrase), 0) + 1
+        for (d, phrase), n in used.items():
+            if d not in row_of or phrase not in column or counts[row_of[d]][column[phrase]] < n:
+                unnamed += n
+        if nowhere:
+            sample_issues.append(f"{nowhere} sample shots stand on no coordinate "
+                                 "filed on their day")
+        if unnamed:
+            sample_issues.append(f"{unnamed} sample shots carry a description the "
+                                 "table does not count on their day")
+    g.check("every sample shot's day is a day the calendar files it on", sample_issues, [])
+
+    # --- 5. the one possession ----------------------------------------------
+    gj = ctx.json(g, "game.json")
+    if gj is None:
+        return
+    one, one_issues = ld["one"], []
+    shot = gj["events"]["shots"][gj["possession"]["shot"]]
+    if one["day"] != gj["day"]:
+        one_issues.append(f"filed on day {one['day']}, the game is day {gj['day']}")
+    if one["made"] != shot["made"] or one["period"] != shot["p"]:
+        one_issues.append("result or period differs from the game's own shot")
+    apart = float(np.hypot(one["x"] - shot["x"], one["y"] - shot["y"])) / 10
+    if apart > shot["residual"] + ONE_SHOT_ROUNDING_FT:
+        one_issues.append(f"filed {apart:.2f} ft from the tracked release, past the "
+                          f"shot's stated residual {shot['residual']}")
+    there = (rday == one["day"]) & (rec["x"] == one["x"]) & (rec["y"] == one["y"])
+    if not np.any(there):
+        one_issues.append("no shot is filed at that coordinate on that day")
+    if one["action"] not in phrases or one["day"] not in days or \
+            counts[days.index(one["day"])][phrases.index(one["action"])] < 1:
+        one_issues.append(f"the table counts no {one['action']!r} on day {one['day']}")
+    g.check("the one possession's row is the record's, where the game says it is",
+            one_issues, [])
+    night = days.index(one["day"]) if one["day"] in days else None
+    g.info(f"ledger_days: {len(phrases)} phrases over {len(days)} days"
+           + (f"; {sum(counts[night]):,} shots on the night, day {one['day']}"
+              if night is not None else "")
+           + f"; the one shot is filed {one['action']!r}")
 
 
 def group_traces(g, ctx):
@@ -4112,7 +4421,9 @@ GROUPS = {
     "window": group_window,
     "paint": group_paint,
     "slate": group_slate,
+    "crowd": group_crowd,
     "game": group_game,
+    "ledger_days": group_ledger_days,
     "traces": group_traces,
     "palette": group_palette,
     "inventory": group_inventory,

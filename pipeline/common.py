@@ -135,7 +135,7 @@ HALFCOURT_Y = 417.5
 # feet and the sample and grid totals assert equal (decided 2026-08-06).
 #
 # It lived only in aggregate.py, which was fine while aggregate.py was the only
-# thing that clipped. THE CENSUS's filing made it a question the GATE has to ask
+# thing that clipped. the filing's filing made it a question the GATE has to ask
 # too - which of the record's own categories land somewhere this plate can hold
 # - so it is one definition here rather than two that can drift.
 HALF_X_MAX = 250

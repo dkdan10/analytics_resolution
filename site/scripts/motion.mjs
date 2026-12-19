@@ -7,8 +7,8 @@
  * sits through. The scan prints the stalls by season and, with `--assert`,
  * fails if any is longer than `--max` seconds (three unless said).
  *
- *   npm run motion                         all six renderings, ten frames a second
- *   npm run motion -- --modes census,hand  only those
+ *   npm run motion                         all five renderings, ten frames a second
+ *   npm run motion -- --modes ledger,hand  only those
  *   npm run motion -- --assert --max 3     fail on a stall over three seconds
  *   npm run motion -- --detail             per-second motion for every ten seconds
  *   npm run motion -- --out <dir>          also write the per-frame rows as JSON
@@ -28,7 +28,7 @@ const flag = (name, fallback) => {
 };
 const FPS = Number(flag("fps", 10));
 const PORT = Number(flag("port", 5173));
-const MODES = String(flag("modes", "plate,field,ledger,census,measure,hand")).split(",");
+const MODES = String(flag("modes", "plate,field,ledger,measure,hand")).split(",");
 const ASSERT = flag("assert", false) !== false;
 const MAX = Number(flag("max", 3));
 const DETAIL = flag("detail", false) !== false;

@@ -181,6 +181,24 @@ export function handWindowPhases(nightSeconds: number = HAND_NIGHT_SECONDS) {
 
 export const HAND_WINDOW_PHASES = handWindowPhases();
 
+/** When the crowd of possessions is laid, in seconds of the window: a night
+ *  of them through THE HAND's night, the season through the season beat. One
+ *  table for every rendering that draws them (`modes/crowd.ts`). */
+export const CROWD_SPANS = {
+  nightFrom: windowSecondAtPhase(HAND_NIGHT_FROM_PHASE),
+  nightTo: windowSecondAtPhase(BEAT_SEASON.from),
+  seasonFrom: windowSecondAtPhase(BEAT_SEASON.from),
+  seasonTo: windowSecondAtPhase(BEAT_SEASON.to),
+} as const;
+
+/** The same, for a rendering with no whole game between its one possession
+ *  and the night: the night begins as soon as the possession is down, so it
+ *  is laid slowly enough to watch it stop being readable. */
+export const CROWD_SPANS_FROM_ONE = {
+  ...CROWD_SPANS,
+  nightFrom: HAND_ONE_SECONDS + 2,
+} as const;
+
 export type HandWindowPhase = (typeof HAND_WINDOW_PHASES)[number];
 export type HandWindowPhaseId = HandWindowPhase["id"];
 
@@ -201,7 +219,9 @@ export const PLATE_POSSESSION_SECONDS = WINDOW_ONE_LEAD_SECONDS + PLATE_POSSESSI
 export const PLATE_HOLD_END_SECONDS = 10;
 export const PLATE_POSSESSION_END_PHASE = phaseAtWindowSecond(PLATE_POSSESSION_SECONDS);
 export const PLATE_GAME_FROM_PHASE = phaseAtWindowSecond(PLATE_HOLD_END_SECONDS);
-export const PLATE_GAME_TO_PHASE = BEAT_SEASON.from;
+/** The game is whole when the night begins: the plate then goes from one game
+ *  to a night of them, on the night THE HAND keeps. */
+export const PLATE_GAME_TO_PHASE = HAND_NIGHT_FROM_PHASE;
 
 export const PLATE_GESTURE_FROM_PHASE = BEAT_SEASON.from;
 export const PLATE_GESTURE_LAST_SECONDS = 131.625;
@@ -389,33 +409,6 @@ export const MEASURE_WINDOW_STOPS = [
   { id: "terminal", title: "terminal dates", at: MEASURE_WINDOW_TERMINAL_SPAN.from },
 ] as const satisfies readonly WindowStop[];
 
-// --- THE CENSUS: the count, then what the cameras saw ----------------------
-export const MACHINE_SAW_TITLE = "BODY POSITIONS THE MACHINE SAW";
-/** How long the count takes to run on from the window's last day to the whole
- *  season once the close begins, before the card. */
-export const CENSUS_REMAINDER_SECONDS = 6;
-/** How long the card takes to write itself, first figure to last line. */
-export const MACHINE_SAW_BUILD_SECONDS = 17;
-
-export const CENSUS_MACHINE_SAW_SPAN = {
-  id: "machine-saw",
-  title: MACHINE_SAW_TITLE,
-  from: BEAT_CLOSE.from + CENSUS_REMAINDER_SECONDS / WINDOW_DURATION_SECONDS,
-  to: BEAT_CLOSE.to,
-} as const satisfies PhaseSpan;
-
-/** The first frame with the whole card written. */
-export const CENSUS_MACHINE_SAW_FULL_PHASE = Math.min(
-  CENSUS_MACHINE_SAW_SPAN.to,
-  CENSUS_MACHINE_SAW_SPAN.from + MACHINE_SAW_BUILD_SECONDS / WINDOW_DURATION_SECONDS,
-);
-
-export const CENSUS_MACHINE_SAW_STOP = {
-  id: CENSUS_MACHINE_SAW_SPAN.id,
-  title: CENSUS_MACHINE_SAW_SPAN.title,
-  at: CENSUS_MACHINE_SAW_SPAN.from,
-} as const satisfies WindowStop;
-
 // --- THE STACK: UI response belongs to the score too -----------------------
 
 export const STACK_OPERATION_DURATIONS_SECONDS = {
@@ -437,7 +430,6 @@ export type WindowSemanticMode =
   | "plate"
   | "field"
   | "ledger"
-  | "census"
   | "measure"
   | "hand"
   | "stack";
@@ -468,8 +460,6 @@ export const WINDOW_SEMANTIC_STOPS = [
   { id: "ledger.night", title: "Ledger · published headings", phase: LEDGER_WINDOW_WRITING_FROM_PHASE, mode: "ledger" },
   { id: "ledger.crest", title: "Ledger · completed tableau", phase: LEDGER_WINDOW_WRITING_TO_PHASE, mode: "ledger" },
   { id: "ledger.close", title: "Ledger · withdrawal", phase: LEDGER_WINDOW_WITHDRAW_PHASE, mode: "ledger" },
-  { id: "census.machine-saw-build", title: "Census · MACHINE SAW builds", phase: CENSUS_MACHINE_SAW_SPAN.from, mode: "census" },
-  { id: "census.machine-saw", title: "Census · MACHINE SAW", phase: CENSUS_MACHINE_SAW_FULL_PHASE, mode: "census" },
   { id: "measure.one", title: "Measure · one", phase: WINDOW_BEATS[0].from, mode: "measure" },
   { id: "measure.crest", title: "Measure · the crest", phase: WINDOW_CREST_PHASE, mode: "measure" },
   { id: "measure.close", title: "Measure · the close", phase: BEAT_CLOSE.from, mode: "measure" },
@@ -532,15 +522,6 @@ export const WINDOW_SCORE = {
     spans: [LEDGER_WINDOW_WRITING_SPAN],
     stops: LEDGER_WINDOW_STOPS,
     withdrawPhase: LEDGER_WINDOW_WITHDRAW_PHASE,
-  },
-  census: {
-    remainderSeconds: CENSUS_REMAINDER_SECONDS,
-    machineSaw: {
-      span: CENSUS_MACHINE_SAW_SPAN,
-      stop: CENSUS_MACHINE_SAW_STOP,
-      fullPhase: CENSUS_MACHINE_SAW_FULL_PHASE,
-      buildSeconds: MACHINE_SAW_BUILD_SECONDS,
-    },
   },
   measure: {
     spans: WINDOW_BEATS,
